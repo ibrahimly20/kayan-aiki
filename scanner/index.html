@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scanner de documents en PDF — Kayan Aiki</title>
+  <meta name="description" content="Photographiez vos documents : ils sont redressés, nettoyés et regroupés dans un PDF prêt à envoyer. Gratuit, sans envoi de fichiers.">
+  <meta name="theme-color" content="#0b6b53">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="scanner.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Scanner de documents en PDF</h1>
+    <p class="lead">Photographiez vos documents : ils sont redressés, nettoyés et regroupés dans un seul PDF, prêt pour un dossier, un concours ou WhatsApp.</p>
+    <p class="privacy">🔒 Vos photos restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+
+    <div class="drop" id="drop">
+      <div class="big-icon">📄</div>
+      <div class="row" style="justify-content:center">
+        <label class="btn primary big">📷 Prendre une photo<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn big">🖼️ Importer des images<input id="files" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <div class="small muted">ou glissez vos images ici</div>
+    </div>
+
+    <section id="pages-sec" class="card" hidden style="margin-top:1rem">
+      <h2>Pages du document (<span id="count">0</span>)</h2>
+      <p class="small muted">Touchez une page pour ajuster les coins, la rotation ou le filtre.</p>
+      <div id="pages" class="pages"></div>
+      <div class="grid2" style="margin-top:1rem">
+        <label>Nom du fichier<input id="fname" value="document-scanne"></label>
+        <label>Format des pages
+          <select id="fmt"><option value="a4">A4 (recommandé)</option><option value="fit">Taille de la photo</option></select>
+        </label>
+        <label>Qualité
+          <select id="quality"><option value="0.7">Standard (fichier léger)</option><option value="0.88">Haute</option></select>
+        </label>
+      </div>
+      <div id="result" class="result" hidden style="margin-top:1rem"></div>
+      <div class="row end" style="margin-top:1rem">
+        <button id="clear" class="btn danger" type="button">Tout effacer</button>
+        <button id="share" class="btn wa" type="button" hidden>Partager (WhatsApp…)</button>
+        <button id="export" class="btn primary big" type="button">Créer le PDF</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="editor" class="editor" hidden>
+    <div class="ed-bar">
+      <button id="ed-cancel" class="btn sm" type="button">Annuler</button>
+      <span class="ed-hint">Faites glisser les 4 coins sur les bords du document</span>
+      <button id="ed-ok" class="btn primary sm" type="button">Valider</button>
+    </div>
+    <div class="ed-stage" id="ed-stage"><canvas id="ed-canvas"></canvas></div>
+    <div class="ed-tools">
+      <button id="ed-auto" class="btn sm" type="button">Détection auto</button>
+      <button id="ed-full" class="btn sm" type="button">Image entière</button>
+      <button id="ed-rotl" class="btn sm" type="button" title="Tourner à gauche">⟲</button>
+      <button id="ed-rotr" class="btn sm" type="button" title="Tourner à droite">⟳</button>
+      <select id="ed-filter" aria-label="Filtre">
+        <option value="document">Document (net)</option>
+        <option value="couleur">Couleur</option>
+        <option value="nb">Noir et blanc</option>
+        <option value="original">Original</option>
+      </select>
+    </div>
+  </div>
+
+  <script type="module" src="scanner.js"></script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kayan Aiki — Vos outils du quotidien</title>
+  <meta name="description" content="Factures en FCFA, scanner de documents en PDF, photo d’identité au bon format, compression de PDF et de vidéos. Simple, en français, sur téléphone.">
+  <meta name="theme-color" content="#0b6b53">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="shared/base.css">
+  <style>
+    .hero { background: linear-gradient(135deg, var(--primary) 0%, #0e8a6b 100%); color: #fff; padding: 2.6rem 1rem 3.2rem; }
+    .hero .inner { max-width: 980px; margin: 0 auto; }
+    .hero h1 { font-size: 2.1rem; margin-bottom: .6rem; }
+    .hero p { opacity: .92; max-width: 58ch; font-size: 1.05rem; margin: 0; }
+    .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: -2rem; }
+    .app { display: flex; flex-direction: column; gap: .5rem; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 1.2rem; text-decoration: none; color: var(--text); box-shadow: 0 6px 20px rgba(0,0,0,.05); transition: transform .15s, box-shadow .15s; }
+    .app:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0,0,0,.09); }
+    .app .ico { font-size: 2rem; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 14px; background: var(--primary-soft); }
+    .app h2 { margin: .2rem 0 0; font-size: 1.1rem; }
+    .app p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1; }
+    .app .go { font-weight: 700; color: var(--primary); font-size: .9rem; }
+    .tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: .1rem .5rem; border-radius: 99px; background: #fff1d6; color: #8a5300; margin-left: .3rem; vertical-align: middle; }
+    .why { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 2rem 0; }
+    .why div { background: #fff; border-radius: 14px; border: 1px solid var(--border); padding: 1rem; }
+    .why b { display: block; margin-bottom: .2rem; }
+    .pro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.5rem; align-items: center; background: #13211c; color: #e9f3ef; border-radius: 18px; padding: 1.6rem; }
+    .pro h2 { color: #fff; font-size: 1.4rem; }
+    .pro ul { padding-left: 1.1rem; margin: .5rem 0 0; }
+    .pro .price { font-size: 2rem; font-weight: 800; color: #fff; }
+    .pro .price span { font-size: .95rem; font-weight: 500; opacity: .7; }
+    .pro .small { color: #b9cbc4; }
+    footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 2rem 1rem; }
+    @media (max-width: 700px) { .pro { grid-template-columns: 1fr; } .hero h1 { font-size: 1.6rem; } }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div class="inner">
+      <h1>Vos outils du quotidien, simples et en français</h1>
+      <p>Factures en FCFA, documents scannés, photos d’identité, fichiers trop lourds : tout se fait depuis votre téléphone, en quelques secondes.</p>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="apps">
+      <a class="app" href="facturo/">
+        <div class="ico">🧾</div>
+        <h2>Facturo</h2>
+        <p>Devis et factures en FCFA, envoyés sur WhatsApp, suivi des paiements et relances.</p>
+        <span class="go">Ouvrir →</span>
+      </a>
+      <a class="app" href="scanner/">
+        <div class="ico">📄</div>
+        <h2>Scanner PDF <span class="tag">Nouveau</span></h2>
+        <p>Photographiez vos documents : redressés, nettoyés et réunis en un PDF.</p>
+        <span class="go">Ouvrir →</span>
+      </a>
+      <a class="app" href="photo-identite/">
+        <div class="ico">🧑🏾</div>
+        <h2>Photo d’identité <span class="tag">Nouveau</span></h2>
+        <p>Passeport, visa, concours : bon format, fond blanc, planche à imprimer.</p>
+        <span class="go">Ouvrir →</span>
+      </a>
+      <a class="app" href="compresser/">
+        <div class="ico">🗜️</div>
+        <h2>Compresser <span class="tag">Nouveau</span></h2>
+        <p>Un PDF sous 2 Mo pour un dossier en ligne, une vidéo légère pour WhatsApp.</p>
+        <span class="go">Ouvrir →</span>
+      </a>
+    </div>
+
+    <div class="why">
+      <div><b>🔒 Vos fichiers restent chez vous</b>Le scanner, la photo et la compression fonctionnent dans votre téléphone : rien n’est envoyé sur Internet.</div>
+      <div><b>📶 Léger sur les données</b>Pas d’envoi de gros fichiers, et l’application s’installe sur l’écran d’accueil.</div>
+      <div><b>🇳🇪 Pensé pour ici</b>FCFA, montants en lettres, WhatsApp, mobile money, formats de photos demandés par les administrations.</div>
+    </div>
+
+    <section class="pro" id="pro">
+      <div>
+        <h2>Kayan Aiki Pro</h2>
+        <ul>
+          <li>Tous les outils sans limite quotidienne</li>
+          <li>PDF de plusieurs pages, gros fichiers, longues vidéos</li>
+          <li>Facturo : devis et factures illimités</li>
+        </ul>
+        <p class="small" id="pro-direct"></p>
+      </div>
+      <div>
+        <div class="price" id="pro-price">— <span>FCFA / mois</span></div>
+        <p class="small">12 mois = 10 mois payés</p>
+        <div style="display:flex;flex-direction:column;gap:.5rem">
+          <a class="btn primary big" href="paiement/">Payer en ligne</a>
+          <a class="btn wa" id="pro-wa" target="_blank" rel="noopener">Payer directement · reçu par WhatsApp</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Kayan Aiki · Contact et abonnements : <a id="foot-wa" target="_blank" rel="noopener"></a>
+  </footer>
+
+  <script type="module">
+    import { mountHeader, getSettings, subscribeLink, whatsappLink, fmt } from './shared/account.js';
+    import { SUPPORT_WHATSAPP, SUPPORT_WHATSAPP_DISPLAY, DIRECT_PAYMENT_METHODS } from './shared/config.js';
+
+    mountHeader();
+    const s = await getSettings();
+    document.getElementById('pro-price').innerHTML = `${fmt(s.pro_monthly_price)} <span>FCFA / mois</span>`;
+    document.getElementById('pro-wa').href = await subscribeLink();
+    document.getElementById('pro-direct').textContent =
+      `Paiement direct au ${SUPPORT_WHATSAPP_DISPLAY} par ${DIRECT_PAYMENT_METHODS.join(', ')}, puis reçu sur WhatsApp au même numéro.`;
+    const foot = document.getElementById('foot-wa');
+    foot.textContent = `WhatsApp ${SUPPORT_WHATSAPP_DISPLAY}`;
+    foot.href = whatsappLink(SUPPORT_WHATSAPP, 'Bonjour, j’ai une question sur Kayan Aiki.');
+  </script>
+</body>
+</html>

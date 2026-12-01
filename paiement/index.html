@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Abonnement Pro — Kayan Aiki</title>
+  <meta name="theme-color" content="#0b6b53">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .7rem; margin: .8rem 0 1rem; }
+    .plan { border: 2px solid var(--border); border-radius: 12px; padding: .9rem; cursor: pointer; display: block; color: var(--text); font-size: .95rem; }
+    .plan input { display: none; }
+    .plan:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+    .plan b { display: block; font-size: 1.05rem; }
+    .plan .amt { font-size: 1.3rem; font-weight: 800; color: var(--primary); }
+    .plan .tag { display: inline-block; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; border-radius: 99px; padding: .05rem .5rem; margin-left: .3rem; }
+    .ipay-slot { display: flex; justify-content: center; margin: 1rem 0; }
+    .ipay-slot .ipaymoney-button { font: inherit; font-weight: 700; font-size: 1.05rem; padding: .9rem 1.6rem; border-radius: 12px; border: 0; background: var(--primary); color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="wrap" style="max-width:720px">
+    <h1>Kayan Aiki Pro</h1>
+    <p class="lead">Tous les outils sans limite, les gros fichiers et Facturo illimité.</p>
+
+    <section class="card" id="need-login" hidden>
+      <p>Connectez-vous d’abord : l’abonnement sera activé sur votre compte.</p>
+      <a class="btn primary" id="login-link" href="../compte/">Se connecter ou créer un compte</a>
+    </section>
+
+    <section class="card" id="choose" hidden>
+      <h2>1. Choisissez la durée</h2>
+      <div class="plans" id="plans"></div>
+      <button class="btn primary big block" id="continue" type="button">Continuer vers le paiement</button>
+    </section>
+
+    <section class="card" id="pay" hidden>
+      <h2>2. Payez en ligne</h2>
+      <p id="pay-summary"></p>
+      <div class="ipay-slot" id="ipay-slot"></div>
+      <p class="note">Restez sur cette page jusqu’à la fin du paiement. Votre abonnement s’active automatiquement dès que le paiement est confirmé.</p>
+      <p class="small muted" id="pay-status"></p>
+      <button class="link small" id="change" type="button">Changer de durée</button>
+    </section>
+
+    <section class="card" id="done" hidden>
+      <h2>✅ Paiement confirmé</h2>
+      <p id="done-text"></p>
+      <div class="row">
+        <a class="btn primary" href="../">Retour aux outils</a>
+        <a class="btn wa" id="receipt" target="_blank" rel="noopener">Envoyer le reçu sur WhatsApp</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Ou payez directement</h2>
+      <p>Envoyez le montant au <b id="direct-number"></b> par <span id="direct-methods"></span>, puis envoyez votre reçu sur WhatsApp au même numéro. L’abonnement est activé dès vérification.</p>
+      <a class="btn wa" id="direct-wa" target="_blank" rel="noopener">Envoyer mon reçu sur WhatsApp</a>
+    </section>
+  </main>
+
+  <!-- Bouton iMoney : créé avant le chargement du SDK, comme dans la documentation -->
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var ref = q.get('ref');
+      var pending;
+      try { pending = JSON.parse(sessionStorage.getItem('ka-pay') || 'null'); } catch (e) { pending = null; }
+      if (!ref || !pending || pending.reference !== ref || !/^KA-[0-9A-F]{24}$/.test(ref)) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ipaymoney-button';
+      b.setAttribute('data-amount', String(pending.amount));
+      b.setAttribute('data-environement', pending.env);
+      b.setAttribute('data-key', pending.key);
+      b.setAttribute('data-transaction-id', pending.reference);
+      b.setAttribute('data-redirect-url', pending.redirect);
+      b.setAttribute('data-callback-url', pending.callback);
+      b.textContent = 'Payer ' + String(pending.amount).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA';
+      document.getElementById('ipay-slot').appendChild(b);
+      window.KA_PENDING = pending;
+    })();
+  </script>
+  <script src="https://i-pay.money/checkout.js"></script>
+  <script type="module" src="paiement.js"></script>
+</body>
+</html>

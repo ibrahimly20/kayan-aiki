@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Document</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="public">
+  <div class="actions center no-print">
+    <button class="btn primary" type="button" onclick="window.print()">Télécharger / Imprimer (PDF)</button>
+  </div>
+  <main id="doc" class="sheet-wrap"><div class="loader">Chargement…</div></main>
+  <p class="powered no-print">Créé avec <b>Facturo</b></p>
+
+  <script type="module">
+    import { sb, isConfigured } from './db.js';
+    import { renderInvoice } from './render.js';
+
+    const el = document.getElementById('doc');
+    const token = new URLSearchParams(location.search).get('t') || '';
+    if (!isConfigured || !/^[0-9a-f-]{36}$/i.test(token)) {
+      el.innerHTML = '<div class="card">Lien invalide.</div>';
+    } else {
+      const { data, error } = await sb.rpc('get_shared_document', { p_token: token });
+      if (error || !data) {
+        el.innerHTML = '<div class="card">Document introuvable ou lien expiré.</div>';
+      } else {
+        const kind = data.document.kind === 'facture' ? 'Facture' : 'Devis';
+        document.title = `${kind} ${data.document.number} — ${data.company?.name || ''}`;
+        el.innerHTML = renderInvoice(data);
+      }
+    }
+  </script>
+</body>
+</html>

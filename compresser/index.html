@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compresser un PDF ou une vidéo — Kayan Aiki</title>
+  <meta name="description" content="Réduisez la taille d’un PDF pour un dossier en ligne, ou d’une vidéo pour WhatsApp. Sans envoi de fichiers.">
+  <meta name="theme-color" content="#0b6b53">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Compresser un PDF ou une vidéo</h1>
+    <p class="lead">Faites passer un PDF sous la taille exigée par une plateforme, ou allégez une vidéo pour l’envoyer sur WhatsApp.</p>
+    <p class="privacy">🔒 Vos fichiers restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="pdf">📄 PDF</button>
+      <button type="button" data-tab="video">🎬 Vidéo</button>
+    </div>
+
+    <!-- PDF -->
+    <section id="tab-pdf">
+      <div class="drop" id="pdf-drop">
+        <div class="big-icon">📄</div>
+        <label class="btn primary big">Choisir un PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden></label>
+        <div class="small muted">ou glissez le fichier ici</div>
+      </div>
+      <div class="card" id="pdf-panel" hidden style="margin-top:1rem">
+        <p id="pdf-info"></p>
+        <div class="grid2">
+          <label>Objectif
+            <select id="pdf-target">
+              <option value="2">Moins de 2 Mo</option>
+              <option value="1">Moins de 1 Mo</option>
+              <option value="0.5">Moins de 500 Ko</option>
+              <option value="5">Moins de 5 Mo</option>
+              <option value="max">Le plus petit possible</option>
+              <option value="quality">Garder une bonne qualité</option>
+            </select>
+          </label>
+          <label class="inline" style="align-self:end"><input type="checkbox" id="pdf-gray"> Convertir en noir et blanc (plus léger)</label>
+        </div>
+        <div class="progress" id="pdf-progress" hidden><span></span></div>
+        <p class="small muted" id="pdf-status"></p>
+        <div id="pdf-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn wa" id="pdf-share" type="button" hidden>Partager (WhatsApp…)</button>
+          <button class="btn primary big" id="pdf-go" type="button">Compresser le PDF</button>
+        </div>
+        <p class="note">Les pages sont converties en images : le texte ne sera plus sélectionnable. C’est idéal pour les documents scannés et les dossiers à déposer en ligne.</p>
+      </div>
+    </section>
+
+    <!-- Vidéo -->
+    <section id="tab-video" hidden>
+      <div class="drop" id="vid-drop">
+        <div class="big-icon">🎬</div>
+        <label class="btn primary big">Choisir une vidéo<input id="vid-file" type="file" accept="video/*" hidden></label>
+        <div class="small muted">ou glissez le fichier ici</div>
+      </div>
+      <div class="card" id="vid-panel" hidden style="margin-top:1rem">
+        <video id="vid" playsinline preload="metadata" style="width:100%;max-height:320px;background:#000;border-radius:10px"></video>
+        <p id="vid-info"></p>
+        <div class="grid2">
+          <label>Qualité
+            <select id="vid-res">
+              <option value="480">480p — idéal pour WhatsApp</option>
+              <option value="360">360p — très léger</option>
+              <option value="720">720p — bonne qualité</option>
+            </select>
+          </label>
+          <label>Taille maximale
+            <select id="vid-target">
+              <option value="16">16 Mo (limite WhatsApp classique)</option>
+              <option value="8">8 Mo</option>
+              <option value="64">64 Mo</option>
+              <option value="0">Pas de limite (qualité selon la résolution)</option>
+            </select>
+          </label>
+        </div>
+        <div class="progress" id="vid-progress" hidden><span></span></div>
+        <p class="small muted" id="vid-status"></p>
+        <div id="vid-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn danger" id="vid-stop" type="button" hidden>Arrêter</button>
+          <button class="btn wa" id="vid-share" type="button" hidden>Partager (WhatsApp…)</button>
+          <button class="btn primary big" id="vid-go" type="button">Compresser la vidéo</button>
+        </div>
+        <p class="note">La compression se fait en temps réel : une vidéo d’une minute prend environ une minute. Gardez cette page ouverte et au premier plan pendant l’opération.</p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="compress.js"></script>
+</body>
+</html>

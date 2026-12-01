@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Facturo — Devis et factures en FCFA</title>
+  <meta name="description" content="Créez vos devis et factures en FCFA et envoyez-les sur WhatsApp en quelques secondes.">
+  <meta name="theme-color" content="#0b6b53">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="nav" class="topbar no-print" hidden>
+    <a class="brand" href="../" title="Tous les outils Kayan Aiki">Kayan Aiki</a><span class="brand-sep">/</span><a class="brand" href="#/">Facturo</a>
+    <nav>
+      <a href="#/" data-r="home">Accueil</a>
+      <a href="#/documents?kind=facture" data-r="facture">Factures</a>
+      <a href="#/documents?kind=devis" data-r="devis">Devis</a>
+      <a href="#/clients" data-r="clients">Clients</a>
+      <a href="#/abonnement" data-r="abonnement">Abonnement</a>
+      <a href="#/parametres" data-r="parametres">Paramètres</a>
+      <a href="../admin/" id="nav-admin" hidden>Admin</a>
+      <button id="logout" class="link" type="button">Déconnexion</button>
+    </nav>
+  </header>
+  <div id="banner" class="banner no-print" hidden></div>
+  <main id="app"><div class="loader">Chargement…</div></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

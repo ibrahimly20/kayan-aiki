@@ -1,0 +1,110 @@
+# Kayan Aiki — vos outils du quotidien
+
+Portail d'outils simples, en français, pensés pour le Niger et l'Afrique francophone :
+
+| Outil | Dossier | Fonctionnement |
+|---|---|---|
+| **Facturo** : devis et factures en FCFA, envoi WhatsApp, paiements, relances | `facturo/` | Supabase (comptes + base de données) |
+| **Scanner PDF** : photos → document redressé, nettoyé, PDF multi-pages | `scanner/` | 100 % dans le navigateur |
+| **Photo d'identité** : formats officiels, fond blanc automatique, planche 10×15 | `photo-identite/` | 100 % dans le navigateur |
+| **Compresser** : PDF sous une taille cible, vidéo légère pour WhatsApp | `compresser/` | 100 % dans le navigateur |
+
+Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration).
+
+- **Hébergement :** GitHub Pages (fichiers statiques, sans étape de build)
+- **Comptes, données, abonnements :** Supabase (Postgres, Auth, RLS, Edge Function)
+- **Paiement en ligne :** iMoney Encaissement (SDK JavaScript + vérification côté serveur)
+- **Paiement direct :** +227 99 73 56 15 par Nita, Amana, MyNita, AmanaTa, iMoney Finance ou Airtel Money, reçu envoyé sur WhatsApp au même numéro
+
+## Modèle gratuit / Pro
+
+| | Gratuit | Pro (2 000 FCFA / mois par défaut, 12 mois = 10 payés) |
+|---|---|---|
+| Scanner, photo, compression | 3 traitements par outil et par jour | Illimité |
+| Scanner | PDF de 5 pages maximum | Illimité |
+| Compression | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | Illimité |
+| Facturo | 10 documents par mois (réglable dans l'admin) | Illimité |
+
+L'abonnement Pro est **commun à tous les outils** (table `accounts`).
+Les limites de Facturo sont vérifiées **côté serveur** (trigger Postgres). Celles des outils hors ligne sont vérifiées dans le navigateur (voir `docs/reste-a-faire.md`).
+
+## Installation
+
+### 1. Supabase
+1. Créez un projet sur [supabase.com](https://supabase.com).
+2. **SQL Editor → New query** : collez `supabase/schema.sql`, puis **Run**. Le script peut être relancé sans risque.
+3. **Project Settings → API** : copiez la *Project URL* et la clé *anon public* dans `shared/config.js`.
+4. **Authentication → URL Configuration** :
+   - *Site URL* : `https://ibrahimly20.github.io/kayan-aiki/`
+   - *Redirect URLs* : la même adresse, plus `https://ibrahimly20.github.io/kayan-aiki/compte/`
+
+Ne mettez **jamais** la clé `service_role` ni la clé secrète iMoney dans ce dépôt.
+
+### 2. Paiement en ligne iMoney
+La clé **publique** est déjà dans `shared/config.js` (`IPAY_PUBLIC_KEY`, environnement `live`).
+
+Déployez la fonction de vérification avec la [CLI Supabase](https://supabase.com/docs/guides/cli) :
+
+```bash
+supabase login
+supabase link --project-ref VOTRE_REF_PROJET
+supabase secrets set IPAY_SECRET_KEY=sk_live_xxx IPAY_ENV=live IPAY_WEBHOOK_SECRET=une-valeur-longue-et-aleatoire
+supabase functions deploy ipay --no-verify-jwt
+```
+
+Puis, dans le tableau de bord iMoney → **Développeurs → Webhooks → Ajouter** :
+- **URL** : `https://VOTRE-PROJET.supabase.co/functions/v1/ipay`
+- **Hash secret** : la même valeur que `IPAY_WEBHOOK_SECRET`
+- Événements : `payment_succeeded`, `payment_failed`, `payment_refunded`, `payment_pending`
+
+**Fonctionnement :**
+1. La page `paiement/` crée une référence unique (`KA-…`) avec le montant attendu (`start_pro_payment`).
+2. Le bouton du SDK iMoney ouvre le paiement.
+3. Le callback du navigateur, le webhook et le retour sur `compte/` appellent la fonction `ipay`. Celle-ci **relit toujours le statut auprès de l'API iMoney** avec la clé secrète avant d'activer le Pro (`apply_pro_payment`). Le montant payé doit être au moins égal au montant attendu, et l'activation n'a lieu qu'une seule fois par référence.
+
+### 3. GitHub Pages
+**Settings → Pages → Build and deployment** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
+Le site sera en ligne sur `https://ibrahimly20.github.io/kayan-aiki/`.
+
+### 4. Devenir administrateur
+Créez votre compte depuis `compte/`, puis exécutez dans le SQL Editor :
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'vous@exemple.com'
+on conflict do nothing;
+```
+
+L'administration se trouve sur `admin/`. Elle regroupe les statistiques, les comptes, l'activation manuelle du Pro (pour les paiements directs), la suspension, les paiements en ligne et les réglages (prix, quota Facturo, instructions, WhatsApp).
+
+## Développement local
+
+```bash
+python3 -m http.server 8000
+# http://localhost:8000
+```
+
+Ajoutez `http://localhost:8000` aux Redirect URLs de Supabase pendant les tests.
+
+## Structure
+
+```
+index.html              portail
+shared/                 configuration, compte, quotas, fenêtre Pro, styles communs, paiement
+facturo/                application de facturation
+scanner/                scanner (imaging.js = traitement d'image pur, testable)
+photo-identite/         photo d'identité (photo-core.js = calculs purs)
+compresser/             compression PDF et vidéo (compress-core.js = calculs purs)
+compte/  paiement/  admin/
+supabase/schema.sql     tables, RLS, quotas, abonnements, paiements, fonctions d'admin
+supabase/functions/ipay vérification des paiements iMoney (Edge Function Deno)
+sw.js  manifest.json    installation sur téléphone (PWA)
+docs/reste-a-faire.md   feuille de route
+```
+
+## Bibliothèques chargées à la demande (CDN jsDelivr)
+- `@supabase/supabase-js@2` : comptes et données
+- `pdf-lib@1.17.1` : création de PDF (scanner, compression)
+- `pdfjs-dist@4.4.168` : lecture de PDF (compression)
+- `@mediapipe/tasks-vision@0.10.14` et le modèle *selfie segmenter* : fond blanc automatique
+- `https://i-pay.money/checkout.js` : bouton de paiement iMoney (page `paiement/` uniquement)

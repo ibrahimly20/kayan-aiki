@@ -1,0 +1,17 @@
+{
+  "name": "Kayan Aiki — Vos outils du quotidien",
+  "short_name": "Kayan Aiki",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0b6b53",
+  "lang": "fr",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
+  "shortcuts": [
+    { "name": "Facturo", "url": "./facturo/" },
+    { "name": "Scanner PDF", "url": "./scanner/" },
+    { "name": "Photo d’identité", "url": "./photo-identite/" },
+    { "name": "Compresser", "url": "./compresser/" }
+  ]
+}

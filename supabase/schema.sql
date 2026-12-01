@@ -1,0 +1,458 @@
+-- =====================================================================
+-- Kayan Aiki (portail + Facturo) — schéma Supabase
+-- À exécuter une fois dans Supabase → SQL Editor → New query → Run.
+-- Le script peut être relancé sans casser l'existant.
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- Tables ----------------------------------------------------
+
+-- Administrateurs de la plateforme (vous)
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+-- Réglages globaux (une seule ligne)
+create table if not exists public.app_settings (
+  id int primary key default 1 check (id = 1),
+  free_monthly_docs int not null default 10 check (free_monthly_docs >= 0),
+  pro_monthly_price int not null default 2000 check (pro_monthly_price >= 0),
+  payment_instructions text default 'Paiement en ligne via iMoney, ou paiement direct au +227 99 73 56 15 par Nita, Amana, MyNita, AmanaTa, iMoney Finance ou Airtel Money, puis envoi du reçu sur WhatsApp au même numéro.',
+  support_whatsapp text default '22799735615'
+);
+insert into public.app_settings (id) values (1) on conflict (id) do nothing;
+
+-- Abonnement de chaque utilisateur, commun à tous les outils du portail.
+-- Seul un administrateur peut le modifier (via admin_set_account).
+create table if not exists public.accounts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan text not null default 'gratuit' check (plan in ('gratuit','pro')),
+  plan_until date,
+  suspended boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+-- Entreprise de chaque utilisateur (1 par compte)
+create table if not exists public.companies (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  name text not null default '',
+  address text, phone text, email text, nif text, rccm text,
+  default_tax_rate numeric(5,2) not null default 0 check (default_tax_rate between 0 and 100),
+  default_due_days int not null default 30 check (default_due_days >= 0),
+  invoice_prefix text not null default 'FAC',
+  quote_prefix text not null default 'DEV',
+  payment_terms text,
+  footer_note text,
+  created_at timestamptz not null default now()
+);
+-- Migration depuis la première version de Facturo (plan stocké dans companies)
+drop trigger if exists companies_protect_plan on public.companies;
+drop function if exists public.protect_company_plan();
+alter table public.companies drop column if exists plan;
+alter table public.companies drop column if exists plan_until;
+alter table public.companies drop column if exists suspended;
+
+create table if not exists public.clients (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null,
+  phone text, email text, address text, nif text,
+  created_at timestamptz not null default now()
+);
+create index if not exists clients_user_idx on public.clients(user_id);
+
+create table if not exists public.documents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('devis','facture')),
+  number text not null,
+  client_id uuid references public.clients(id) on delete restrict,
+  issue_date date not null default current_date,
+  due_date date,
+  status text not null default 'brouillon' check (status in ('brouillon','envoye','accepte','refuse','annule')),
+  tax_rate numeric(5,2) not null default 0 check (tax_rate between 0 and 100),
+  discount numeric(14,0) not null default 0 check (discount >= 0),
+  subtotal numeric(14,0) not null default 0,
+  total numeric(14,0) not null default 0,
+  notes text,
+  source_id uuid references public.documents(id) on delete set null,
+  share_token uuid not null unique default gen_random_uuid(),
+  last_reminder_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, kind, number)
+);
+create index if not exists documents_user_idx on public.documents(user_id, created_at);
+create index if not exists documents_source_idx on public.documents(source_id);
+
+create table if not exists public.document_lines (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  document_id uuid not null references public.documents(id) on delete cascade,
+  position int not null default 0,
+  description text not null,
+  quantity numeric(12,3) not null default 1 check (quantity >= 0),
+  unit_price numeric(14,0) not null default 0 check (unit_price >= 0)
+);
+create index if not exists lines_doc_idx on public.document_lines(document_id);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  document_id uuid not null references public.documents(id) on delete cascade,
+  amount numeric(14,0) not null check (amount > 0),
+  paid_on date not null default current_date,
+  method text,
+  reference text,
+  created_at timestamptz not null default now()
+);
+create index if not exists payments_doc_idx on public.payments(document_id);
+
+-- ---------- Fonctions utilitaires --------------------------------------
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from admins where user_id = auth.uid());
+$$;
+
+-- Abonnement de l'utilisateur connecté (valeurs par défaut s'il n'a pas de ligne)
+create or replace function public.my_account()
+returns json language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'plan',       coalesce(a.plan, 'gratuit'),
+    'plan_until', a.plan_until,
+    'suspended',  coalesce(a.suspended, false),
+    'is_pro',     coalesce(a.plan = 'pro' and (a.plan_until is null or a.plan_until >= current_date), false),
+    'is_admin',   exists (select 1 from admins where user_id = auth.uid())
+  )
+  from (select 1) x
+  left join accounts a on a.user_id = auth.uid();
+$$;
+
+-- Quota du plan gratuit + comptes suspendus (vérifié côté serveur)
+create or replace function public.enforce_doc_quota()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  c accounts;
+  lim int;
+  n int;
+begin
+  select * into c from accounts where user_id = new.user_id;
+  if coalesce(c.suspended, false) then
+    raise exception 'Compte suspendu. Contactez le support.';
+  end if;
+  if c.plan = 'pro' and (c.plan_until is null or c.plan_until >= current_date) then
+    return new;
+  end if;
+  select free_monthly_docs into lim from app_settings where id = 1;
+  lim := coalesce(lim, 10);
+  select count(*) into n from documents
+    where user_id = new.user_id and created_at >= date_trunc('month', now());
+  if n >= lim then
+    raise exception 'Limite du plan gratuit atteinte (% documents ce mois-ci). Passez en Pro pour continuer.', lim;
+  end if;
+  return new;
+end $$;
+drop trigger if exists documents_quota on public.documents;
+create trigger documents_quota before insert on public.documents
+  for each row execute function public.enforce_doc_quota();
+
+-- Numérotation automatique : FAC-2026-0001, DEV-2026-0001…
+create or replace function public.next_doc_number(p_kind text)
+returns text language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_prefix text;
+  v_year text := to_char(current_date, 'YYYY');
+  v_n int;
+begin
+  if p_kind not in ('devis','facture') then raise exception 'Type de document invalide'; end if;
+  select case when p_kind = 'facture' then invoice_prefix else quote_prefix end
+    into v_prefix from companies where user_id = auth.uid();
+  v_prefix := coalesce(nullif(trim(v_prefix), ''), case when p_kind = 'facture' then 'FAC' else 'DEV' end);
+  select coalesce(max(substring(number from '(\d+)$')::int), 0) + 1 into v_n
+    from documents
+    where user_id = auth.uid() and kind = p_kind and number like v_prefix || '-' || v_year || '-%';
+  return v_prefix || '-' || v_year || '-' || lpad(v_n::text, 4, '0');
+end $$;
+
+-- Lien public de consultation (envoyé au client par WhatsApp)
+create or replace function public.get_shared_document(p_token uuid)
+returns json language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'document', to_jsonb(d) - 'user_id' - 'share_token' - 'source_id' - 'last_reminder_at',
+    'lines', coalesce((
+        select json_agg(json_build_object('description', l.description, 'quantity', l.quantity, 'unit_price', l.unit_price) order by l.position)
+        from document_lines l where l.document_id = d.id), '[]'::json),
+    'client', (select json_build_object('name', c.name, 'address', c.address, 'phone', c.phone, 'email', c.email, 'nif', c.nif)
+               from clients c where c.id = d.client_id),
+    'company', (select to_jsonb(co) - 'user_id' - 'created_at'
+                  - 'default_tax_rate' - 'default_due_days' - 'invoice_prefix' - 'quote_prefix'
+                from companies co where co.user_id = d.user_id),
+    'paid', coalesce((select sum(p.amount) from payments p where p.document_id = d.id), 0)
+  )
+  from documents d where d.share_token = p_token;
+$$;
+
+-- ---------- Fonctions d'administration ---------------------------------
+
+create or replace function public.admin_stats()
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return json_build_object(
+    'users',         (select count(*) from auth.users),
+    'new_users_30d', (select count(*) from auth.users where created_at >= now() - interval '30 days'),
+    'active_30d',    (select count(distinct user_id) from documents where created_at >= now() - interval '30 days'),
+    'pro',           (select count(*) from accounts where plan = 'pro' and (plan_until is null or plan_until >= current_date)),
+    'pro_expiring',  (select count(*) from accounts where plan = 'pro' and plan_until between current_date and current_date + 7),
+    'suspended',     (select count(*) from accounts where suspended),
+    'docs_month',    (select count(*) from documents where created_at >= date_trunc('month', now())),
+    'billed_month',  (select coalesce(sum(total), 0) from documents
+                       where kind = 'facture' and status not in ('brouillon','annule')
+                         and issue_date >= date_trunc('month', current_date)::date)
+  );
+end $$;
+
+create or replace function public.admin_users()
+returns table (
+  user_id uuid, email text, created_at timestamptz, last_sign_in_at timestamptz,
+  company text, phone text, plan text, plan_until date, suspended boolean,
+  docs_total bigint, docs_month bigint, billed_total numeric
+) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return query
+  select u.id, u.email::text, u.created_at, u.last_sign_in_at,
+         c.name, c.phone, coalesce(a.plan, 'gratuit'), a.plan_until, coalesce(a.suspended, false),
+         (select count(*) from documents d where d.user_id = u.id),
+         (select count(*) from documents d where d.user_id = u.id and d.created_at >= date_trunc('month', now())),
+         (select coalesce(sum(d.total), 0) from documents d
+            where d.user_id = u.id and d.kind = 'facture' and d.status not in ('brouillon','annule'))
+  from auth.users u
+  left join companies c on c.user_id = u.id
+  left join accounts a on a.user_id = u.id
+  order by u.created_at desc;
+end $$;
+
+create or replace function public.admin_set_account(p_user uuid, p_plan text, p_until date, p_suspended boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  if p_plan not in ('gratuit','pro') then raise exception 'Plan invalide'; end if;
+  insert into accounts (user_id, plan, plan_until, suspended, updated_at)
+  values (p_user, p_plan, p_until, p_suspended, now())
+  on conflict (user_id) do update
+    set plan = excluded.plan, plan_until = excluded.plan_until,
+        suspended = excluded.suspended, updated_at = now();
+end $$;
+
+-- ---------- Paiements Pro en ligne (iMoney Encaissement) ----------------
+
+create table if not exists public.pro_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reference text not null unique,            -- notre transaction_id, envoyé à iMoney
+  months int not null check (months in (1, 3, 6, 12)),
+  amount int not null check (amount > 0),     -- montant attendu (FCFA)
+  status text not null default 'initiated'
+    check (status in ('initiated','pending','succeeded','failed','refunded')),
+  paid_amount numeric,
+  provider_reference text,
+  msisdn text,
+  payment_method text,
+  applied boolean not null default false,     -- abonnement déjà prolongé ?
+  applied_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists pro_payments_user_idx on public.pro_payments(user_id, created_at desc);
+
+-- Prix : 12 mois = 10 mois payés (2 mois offerts)
+create or replace function public.pro_price(p_months int)
+returns int language sql stable security definer set search_path = public as $$
+  select case when p_months = 12 then pro_monthly_price * 10 else pro_monthly_price * p_months end
+  from app_settings where id = 1;
+$$;
+
+-- Crée une référence de paiement pour l'utilisateur connecté
+create or replace function public.start_pro_payment(p_months int)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_ref text;
+  v_amount int;
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  if p_months not in (1, 3, 6, 12) then raise exception 'Durée invalide'; end if;
+  v_amount := pro_price(p_months);
+  if coalesce(v_amount, 0) <= 0 then raise exception 'Prix non configuré'; end if;
+  v_ref := 'KA-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 24));
+  insert into pro_payments (user_id, reference, months, amount) values (auth.uid(), v_ref, p_months, v_amount);
+  return json_build_object('reference', v_ref, 'amount', v_amount, 'months', p_months);
+end $$;
+
+-- Appelée UNIQUEMENT par la fonction serveur (clé service_role) après vérification auprès d'iMoney
+create or replace function public.apply_pro_payment(
+  p_reference text, p_status text, p_amount numeric,
+  p_provider_ref text default null, p_msisdn text default null, p_method text default null
+) returns json language plpgsql security definer set search_path = public as $$
+declare
+  r pro_payments;
+  a accounts;
+  v_base date;
+  v_until date;
+begin
+  select * into r from pro_payments where reference = p_reference for update;
+  if not found then return json_build_object('ok', false, 'error', 'Référence inconnue'); end if;
+  if p_status not in ('initiated','pending','succeeded','failed','refunded') then
+    return json_build_object('ok', false, 'error', 'Statut invalide');
+  end if;
+
+  update pro_payments set
+    status = case when r.applied and p_status <> 'refunded' then 'succeeded' else p_status end,
+    paid_amount = coalesce(p_amount, paid_amount),
+    provider_reference = coalesce(p_provider_ref, provider_reference),
+    msisdn = coalesce(p_msisdn, msisdn),
+    payment_method = coalesce(p_method, payment_method),
+    updated_at = now()
+  where id = r.id;
+
+  if p_status = 'succeeded' and not r.applied then
+    if coalesce(p_amount, 0) < r.amount then
+      return json_build_object('ok', false, 'error', 'Montant payé inférieur au montant attendu');
+    end if;
+    select * into a from accounts where user_id = r.user_id for update;
+    v_base := greatest(current_date, coalesce(case when a.plan = 'pro' then a.plan_until end, current_date));
+    v_until := (v_base + make_interval(months => r.months))::date;
+    insert into accounts (user_id, plan, plan_until, updated_at)
+    values (r.user_id, 'pro', v_until, now())
+    on conflict (user_id) do update set
+      plan = 'pro',
+      plan_until = case when accounts.plan = 'pro' and accounts.plan_until is null then null else excluded.plan_until end,
+      updated_at = now();
+    update pro_payments set applied = true, applied_at = now() where id = r.id;
+    return json_build_object('ok', true, 'status', 'succeeded', 'applied', true, 'plan_until', v_until);
+  end if;
+
+  return json_build_object('ok', true, 'status', p_status, 'applied', r.applied);
+end $$;
+
+create or replace function public.admin_pro_payments()
+returns table (
+  reference text, email text, months int, amount int, paid_amount numeric, status text,
+  applied boolean, payment_method text, msisdn text, created_at timestamptz
+) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return query
+  select p.reference, u.email::text, p.months, p.amount, p.paid_amount, p.status,
+         p.applied, p.payment_method, p.msisdn, p.created_at
+  from pro_payments p join auth.users u on u.id = p.user_id
+  order by p.created_at desc
+  limit 200;
+end $$;
+
+-- ---------- Sécurité : Row Level Security -------------------------------
+
+alter table public.admins         enable row level security;
+alter table public.app_settings   enable row level security;
+alter table public.accounts       enable row level security;
+alter table public.pro_payments   enable row level security;
+alter table public.companies      enable row level security;
+alter table public.clients        enable row level security;
+alter table public.documents      enable row level security;
+alter table public.document_lines enable row level security;
+alter table public.payments       enable row level security;
+
+drop policy if exists admins_self on public.admins;
+create policy admins_self on public.admins for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists settings_read on public.app_settings;
+create policy settings_read on public.app_settings for select to anon, authenticated using (true);
+drop policy if exists settings_admin on public.app_settings;
+create policy settings_admin on public.app_settings for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+drop policy if exists accounts_self on public.accounts;
+create policy accounts_self on public.accounts for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists pro_payments_self on public.pro_payments;
+create policy pro_payments_self on public.pro_payments for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists companies_own on public.companies;
+create policy companies_own on public.companies for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+drop policy if exists clients_own on public.clients;
+create policy clients_own on public.clients for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+drop policy if exists documents_own on public.documents;
+create policy documents_own on public.documents for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (
+    user_id = (select auth.uid())
+    and (client_id is null or exists (
+      select 1 from public.clients c where c.id = client_id and c.user_id = (select auth.uid())))
+  );
+
+drop policy if exists lines_own on public.document_lines;
+create policy lines_own on public.document_lines for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.documents d where d.id = document_id and d.user_id = (select auth.uid()))
+  );
+
+drop policy if exists payments_own on public.payments;
+create policy payments_own on public.payments for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.documents d where d.id = document_id and d.user_id = (select auth.uid()))
+  );
+
+-- ---------- Droits ------------------------------------------------------
+
+grant usage on schema public to anon, authenticated;
+grant select on public.admins, public.app_settings, public.accounts, public.pro_payments to authenticated;
+grant select on public.app_settings to anon;
+grant update on public.app_settings to authenticated;
+grant select, insert, update, delete
+  on public.companies, public.clients, public.documents, public.document_lines, public.payments
+  to authenticated;
+
+revoke all on function public.get_shared_document(uuid) from public;
+grant execute on function public.get_shared_document(uuid) to anon, authenticated;
+
+revoke all on function public.next_doc_number(text) from public, anon;
+revoke all on function public.admin_stats() from public, anon;
+revoke all on function public.admin_users() from public, anon;
+revoke all on function public.admin_set_account(uuid, text, date, boolean) from public, anon;
+grant execute on function public.next_doc_number(text) to authenticated;
+grant execute on function public.is_admin() to authenticated;
+revoke all on function public.my_account() from public, anon;
+revoke all on function public.pro_price(int) from public;
+grant execute on function public.pro_price(int) to anon, authenticated;
+revoke all on function public.start_pro_payment(int) from public, anon;
+grant execute on function public.start_pro_payment(int) to authenticated;
+revoke all on function public.apply_pro_payment(text, text, numeric, text, text, text) from public, anon, authenticated;
+grant execute on function public.apply_pro_payment(text, text, numeric, text, text, text) to service_role;
+revoke all on function public.admin_pro_payments() from public, anon;
+grant execute on function public.admin_pro_payments() to authenticated;
+grant execute on function public.my_account() to authenticated;
+grant execute on function public.admin_stats() to authenticated;
+grant execute on function public.admin_users() to authenticated;
+grant execute on function public.admin_set_account(uuid, text, date, boolean) to authenticated;
+
+-- ---------- Devenir administrateur -------------------------------------
+-- 1. Créez votre compte depuis le portail (page « Mon compte »).
+-- 2. Exécutez ensuite (avec votre e-mail) :
+--    insert into public.admins (user_id)
+--    select id from auth.users where email = 'vous@exemple.com'
+--    on conflict do nothing;

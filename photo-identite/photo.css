@@ -1,0 +1,13 @@
+.studio { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; margin-top: 1rem; align-items: start; }
+.frame-card { display: flex; flex-direction: column; align-items: center; }
+.frame-wrap { background: repeating-conic-gradient(#eef1f0 0% 25%, #fff 0% 50%) 50% / 18px 18px; padding: 10px; border-radius: 10px; }
+#frame { display: block; touch-action: none; cursor: grab; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+#frame:active { cursor: grabbing; }
+.controls { display: flex; flex-direction: column; gap: .9rem; }
+.ctl-title { font-size: .85rem; color: var(--muted); font-weight: 500; margin-bottom: .35rem; }
+.swatches { display: flex; gap: .4rem; flex-wrap: wrap; }
+.swatches button { display: inline-flex; align-items: center; gap: .35rem; font: inherit; font-size: .85rem; padding: .4rem .7rem; border: 1px solid var(--border); border-radius: 99px; background: #fff; cursor: pointer; }
+.swatches button span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #b9c6c0; display: inline-block; }
+.swatches button.active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); font-weight: 600; }
+.stack-btns { display: flex; flex-direction: column; gap: .5rem; margin-top: .3rem; }
+@media (max-width: 760px) { .studio { grid-template-columns: 1fr; } }
