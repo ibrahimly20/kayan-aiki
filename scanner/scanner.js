@@ -159,7 +159,7 @@ function drawEditor() {
   ctx.closePath();
   ctx.fill('evenodd');
   ctx.restore();
-  ctx.strokeStyle = '#25d366';
+  ctx.strokeStyle = '#1a56ff';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));

@@ -5,124 +5,241 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kayan Aiki — Outils pour vos documents, photos et factures</title>
   <meta name="description" content="Factures en FCFA, scanner de documents en PDF, photo d’identité au bon format, compression de PDF et de vidéos. En français, sur téléphone.">
-  <meta name="theme-color" content="#1d3b8b">
+  <meta name="theme-color" content="#1a56ff">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="shared/base.css">
   <style>
-    .intro { padding: 1.5rem 0 2.25rem; max-width: 760px; }
-    .intro h1 { font-size: clamp(2rem, 1.4rem + 2.6vw, 3.1rem); letter-spacing: -.035em; line-height: 1.05; margin-bottom: 1rem; }
-    .intro p { font-size: 1.12rem; color: var(--muted); max-width: 56ch; margin: 0; }
+    body { background: #fff; }
+    .c { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem; }
 
-    .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; align-items: start; }
+    /* Héro */
+    .hero { background: linear-gradient(160deg, #2a66ff 0%, #1a56ff 35%, #0b2fa8 100%); color: #fff; position: relative; overflow: hidden; }
+    .hero::before { content: ""; position: absolute; width: 760px; height: 760px; border-radius: 50%; right: -180px; top: -260px; background: radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,0) 68%); }
+    .hero .c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; padding-top: 4.5rem; padding-bottom: 5.5rem; position: relative; }
+    .hero h1 { font-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.1rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 800; margin: 0 0 1.4rem; }
+    .hero p.sub { font-size: clamp(1.1rem, 1rem + .5vw, 1.35rem); line-height: 1.5; color: rgba(255,255,255,.85); max-width: 34em; margin: 0 0 2.2rem; }
+    .hero-cta { display: flex; gap: .8rem; flex-wrap: wrap; }
+    .hero .btn { font-size: 1.05rem; padding: .95rem 1.6rem; border-radius: 14px; }
+    .hero .btn.light { background: #fff; border-color: #fff; color: var(--ink); box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
+    .hero .btn.light:hover { background: var(--ink-soft); color: var(--ink-dark); }
+    .hero .btn.ghost { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); color: #fff; }
+    .hero .btn.ghost:hover { background: rgba(255,255,255,.22); color: #fff; border-color: #fff; }
+    .hero-points { display: flex; gap: 1.6rem; flex-wrap: wrap; list-style: none; padding: 0; margin: 2.4rem 0 0; color: rgba(255,255,255,.88); font-weight: 600; font-size: .98rem; }
+    .hero-points li { display: flex; align-items: center; gap: .5rem; }
 
-    .tools { list-style: none; margin: 0; padding: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
-    .tools li + li { border-top: 1px solid var(--rule); }
-    .tool { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 1rem; align-items: center; padding: 1.25rem 1.25rem; color: var(--text); text-decoration: none; }
-    .tools li:first-child .tool { border-radius: var(--radius) var(--radius) 0 0; }
-    .tools li:last-child .tool { border-radius: 0 0 var(--radius) var(--radius); }
-    .tool:hover { background: var(--ink-soft); }
-    .tool-ic { color: var(--ink); display: grid; place-items: center; }
-    .tool-ic .ic { width: 30px; height: 30px; stroke-width: 1.5; }
-    .tool-name { display: block; font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; }
-    .tool-desc { display: block; color: var(--muted); font-size: .95rem; margin-top: .15rem; }
-    .tool-go { color: var(--rule-strong); }
-    .tool:hover .tool-go { color: var(--ink); }
+    /* Téléphone */
+    .stage { position: relative; height: 560px; }
+    .phone { position: absolute; left: 50%; top: 0; transform: translateX(-50%) rotate(3deg); width: 290px; height: 560px; background: #0a1a52; border-radius: 44px; padding: 11px; box-shadow: 0 50px 90px -30px rgba(3,12,60,.8), inset 0 0 0 2px rgba(255,255,255,.12); }
+    .screen { background: #f4f7ff; height: 100%; border-radius: 34px; overflow: hidden; color: var(--text); padding: 1.1rem 1rem; display: flex; flex-direction: column; gap: .7rem; }
+    .scr-top { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: .95rem; }
+    .scr-top small { color: var(--muted); font-weight: 600; }
+    .inv { background: #fff; border-radius: 18px; padding: .9rem .95rem; box-shadow: 0 6px 18px -10px rgba(26,86,255,.4); font-size: .78rem; }
+    .inv-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .6rem; }
+    .inv-h b { font-size: .8rem; white-space: nowrap; }
+    .tag { background: var(--ink-soft); color: var(--ink); font-weight: 700; padding: .12rem .5rem; border-radius: 99px; font-size: .7rem; }
+    .inv-l { display: flex; justify-content: space-between; padding: .38rem 0; border-top: 1px dashed #d6def2; color: #3a4259; }
+    .inv-t { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--text); margin-top: .35rem; padding-top: .55rem; font-weight: 800; }
+    .inv-t span:last-child { font-size: 1.15rem; color: var(--ink); letter-spacing: -.02em; }
+    .scr-btn { background: var(--ink); color: #fff; font-weight: 700; font-size: .82rem; text-align: center; padding: .7rem; border-radius: 13px; display: flex; gap: .45rem; align-items: center; justify-content: center; }
+    .mini { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .mini div { background: #fff; border-radius: 15px; padding: .7rem; font-size: .72rem; font-weight: 600; color: #3a4259; display: flex; flex-direction: column; gap: .4rem; }
+    .mini .ic { width: 22px; height: 22px; color: var(--ink); }
+    .float { position: absolute; max-width: 235px; background: #fff; color: var(--text); border-radius: 18px; padding: .8rem 1rem; display: flex; gap: .7rem; align-items: center; box-shadow: 0 24px 50px -18px rgba(3,12,60,.55); font-size: .88rem; }
+    .float b { display: block; font-size: .92rem; }
+    .float small { color: var(--muted); font-weight: 500; }
+    .float .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; flex: none; }
+    .float .ico .ic { width: 22px; height: 22px; }
+    .f1 { left: -34px; top: 400px; transform: rotate(-3deg); }
+    .f2 { right: -26px; top: 36px; transform: rotate(2deg); }
 
-    .pro-panel { background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--pro); border-radius: var(--radius); padding: 1.3rem 1.25rem; position: sticky; top: 76px; }
-    .pro-panel h2 { font-size: 1.2rem; margin-bottom: .2rem; }
-    .pro-price { font-size: 2rem; font-weight: 700; letter-spacing: -.03em; margin: .6rem 0 0; }
-    .pro-price span { font-size: .95rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
-    .pro-panel .ka-checks { margin: 1rem 0 1.2rem; font-size: .95rem; }
-    .pro-panel .btn + .btn { margin-top: .5rem; }
-    .pro-direct { font-size: .85rem; color: var(--muted); margin: .9rem 0 0; }
+    /* Sections */
+    section.s { padding: 5.5rem 0; }
+    .s-head { max-width: 40rem; margin-bottom: 3rem; }
+    .s-head h2 { font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3rem); letter-spacing: -.04em; line-height: 1.05; font-weight: 800; margin-bottom: .9rem; }
+    .s-head p { font-size: 1.15rem; color: var(--muted); margin: 0; }
 
-    .facts { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1.75rem; }
-    .facts li { display: grid; grid-template-columns: 24px 1fr; gap: .75rem; align-items: start; }
-    .facts .ic { color: var(--ink); width: 22px; height: 22px; margin-top: .1rem; }
-    .facts b { display: block; font-weight: 650; margin-bottom: .2rem; }
-    .facts span { color: var(--muted); font-size: .94rem; }
+    .tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; list-style: none; margin: 0; padding: 0; }
+    .tool { display: flex; flex-direction: column; height: 100%; padding: 2rem; background: #fff; border: 1px solid var(--rule); border-radius: 24px; color: var(--text); text-decoration: none; transition: transform .18s, box-shadow .18s, border-color .18s; }
+    .tool:hover { transform: translateY(-4px); border-color: var(--ink); box-shadow: 0 24px 48px -26px rgba(26,86,255,.55); }
+    .tool-ic { width: 64px; height: 64px; border-radius: 18px; background: var(--ink); color: #fff; display: grid; place-items: center; margin-bottom: 1.4rem; }
+    .tool-ic .ic { width: 32px; height: 32px; stroke-width: 1.6; }
+    .tool-name { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: .5rem; }
+    .tool-desc { color: var(--muted); font-size: 1.04rem; line-height: 1.55; flex: 1; }
+    .tool-go { display: inline-flex; align-items: center; gap: .35rem; margin-top: 1.5rem; color: var(--ink); font-weight: 700; }
+    .tool-badge { align-self: flex-start; font-size: .78rem; font-weight: 700; color: var(--ink); background: var(--ink-soft); padding: .2rem .65rem; border-radius: 99px; margin-bottom: .9rem; }
 
-    footer { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1.1rem 2.5rem; color: var(--muted); font-size: .9rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-top: 1px solid var(--rule); }
+    .steps-wrap { background: var(--bg); }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; list-style: none; margin: 0; padding: 0; counter-reset: st; }
+    .steps li { counter-increment: st; background: #fff; border-radius: 24px; padding: 2rem; }
+    .steps li::before { content: counter(st); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; font-size: 1.15rem; margin-bottom: 1.2rem; }
+    .steps b { display: block; font-size: 1.25rem; letter-spacing: -.02em; margin-bottom: .4rem; }
+    .steps span { color: var(--muted); }
 
-    @media (max-width: 860px) {
-      .home-grid { grid-template-columns: 1fr; }
-      .pro-panel { position: static; }
-      .facts { grid-template-columns: 1fr; gap: 1.1rem; }
+    .proband { background: linear-gradient(160deg, #0b2fa8, #06164d); color: #fff; border-radius: 32px; padding: 4rem 3.5rem; display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; }
+    .proband h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); letter-spacing: -.04em; line-height: 1.04; font-weight: 800; margin-bottom: 1rem; color: #fff; }
+    .proband p { color: rgba(255,255,255,.8); font-size: 1.12rem; max-width: 30em; }
+    .proband .ka-checks { font-size: 1.08rem; margin: 1.4rem 0 0; }
+    .proband .ka-checks .ic { color: #8fb3ff; }
+    .price-card { background: #fff; color: var(--text); border-radius: 26px; padding: 2.2rem; }
+    .price-card .lab { color: var(--muted); font-weight: 600; }
+    .price { font-size: clamp(2.8rem, 2rem + 3vw, 4.2rem); font-weight: 800; letter-spacing: -.05em; line-height: 1; margin: .5rem 0 .4rem; color: var(--ink); }
+    .price span { display: block; margin-top: .45rem; font-size: 1.1rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+    .price-card .btn { margin-top: .6rem; font-size: 1.05rem; padding: .95rem 1.2rem; border-radius: 14px; }
+    .price-card .pro-direct { font-size: .85rem; color: var(--muted); margin: 1rem 0 0; }
+
+    .facts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
+    .facts .ico { width: 52px; height: 52px; border-radius: 16px; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; margin-bottom: 1.1rem; }
+    .facts .ico .ic { width: 26px; height: 26px; }
+    .facts b { display: block; font-size: 1.2rem; letter-spacing: -.02em; margin-bottom: .4rem; }
+    .facts span.t { color: var(--muted); }
+
+    footer { background: var(--navy); color: rgba(255,255,255,.75); }
+    footer .c { padding-top: 2.5rem; padding-bottom: 2.5rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    footer b { color: #fff; font-size: 1.2rem; letter-spacing: -.02em; }
+    footer a { color: #fff; font-weight: 600; }
+
+    @media (max-width: 900px) {
+      .hero .c { grid-template-columns: 1fr; padding-top: 3rem; padding-bottom: 3.5rem; gap: 2.5rem; }
+      .stage { height: 520px; }
+      .tools, .steps, .facts { grid-template-columns: 1fr; }
+      .proband { grid-template-columns: 1fr; padding: 2.5rem 1.5rem; border-radius: 26px; gap: 2rem; }
+      section.s { padding: 3.5rem 0; }
+      .f1 { left: 0; } .f2 { right: 0; }
     }
-    @media (max-width: 480px) {
-      .tool { grid-template-columns: 34px minmax(0, 1fr) 16px; gap: .8rem; padding: 1.1rem 1rem; }
-      .tool-ic .ic { width: 26px; height: 26px; }
-    }
+    @media (max-width: 640px) { .float { display: none; } .stage { height: 500px; } }
+    @media (max-width: 420px) { .phone { width: 262px; } .f1 { top: 80px; } .tool { padding: 1.5rem; } }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="intro">
-      <h1>Vos documents, vos photos d’identité et vos factures, réglés depuis votre téléphone.</h1>
-      <p>Des outils simples, en français, pour les démarches administratives, les études et le travail au quotidien.</p>
-    </section>
-
-    <div class="home-grid">
-      <ul class="tools">
-        <li>
-          <a class="tool" href="scanner/">
-            <span class="tool-ic" data-icon="scan"></span>
-            <span><span class="tool-name">Scanner de documents</span><span class="tool-desc">Photographiez vos pages : elles sont redressées, nettoyées et réunies dans un seul PDF.</span></span>
-            <span class="tool-go" data-icon="chevronRight"></span>
-          </a>
-        </li>
-        <li>
-          <a class="tool" href="photo-identite/">
-            <span class="tool-ic" data-icon="idcard"></span>
-            <span><span class="tool-name">Photo d’identité</span><span class="tool-desc">Passeport, visa, concours : le bon format, un fond uni et une planche prête à imprimer.</span></span>
-            <span class="tool-go" data-icon="chevronRight"></span>
-          </a>
-        </li>
-        <li>
-          <a class="tool" href="compresser/">
-            <span class="tool-ic" data-icon="compress"></span>
-            <span><span class="tool-name">Compresser un PDF ou une vidéo</span><span class="tool-desc">Passez sous la taille exigée par une plateforme, ou allégez une vidéo pour WhatsApp.</span></span>
-            <span class="tool-go" data-icon="chevronRight"></span>
-          </a>
-        </li>
-        <li>
-          <a class="tool" href="facturo/">
-            <span class="tool-ic" data-icon="receipt"></span>
-            <span><span class="tool-name">Facturo</span><span class="tool-desc">Devis et factures en FCFA, envoyés sur WhatsApp, avec le suivi des paiements et des relances.</span></span>
-            <span class="tool-go" data-icon="chevronRight"></span>
-          </a>
-        </li>
-      </ul>
-
-      <aside class="pro-panel" aria-labelledby="pro-title">
-        <h2 id="pro-title">Kayan Aiki Pro</h2>
-        <p class="pro-price" id="pro-price">1 000 FCFA <span>par mois</span></p>
-        <p class="ka-small" style="margin:0">12 mois pour le prix de 10.</p>
-        <ul class="ka-checks">
-          <li><span data-icon="check"></span><span>Tous les outils, sans limite quotidienne</span></li>
-          <li><span data-icon="check"></span><span>Gros fichiers et longues vidéos</span></li>
-          <li><span data-icon="check"></span><span>Devis et factures illimités</span></li>
+  <section class="hero">
+    <div class="c">
+      <div>
+        <h1>Vos papiers, photos et factures, réglés en quelques minutes.</h1>
+        <p class="sub">Scannez un document, préparez une photo d’identité, allégez un fichier trop lourd ou envoyez une facture en FCFA. Directement depuis votre téléphone, en français.</p>
+        <div class="hero-cta">
+          <a class="btn light" href="#outils">Essayer gratuitement</a>
+          <a class="btn ghost" href="#pro">Découvrir Pro</a>
+        </div>
+        <ul class="hero-points">
+          <li><span data-icon="checkCircle"></span>Gratuit pour commencer</li>
+          <li><span data-icon="lock"></span>Fichiers privés</li>
+          <li><span data-icon="pin"></span>Pensé pour le Niger</li>
         </ul>
-        <a class="btn primary block" href="paiement/">S’abonner</a>
-        <a class="btn block" id="pro-wa" target="_blank" rel="noopener"><span data-icon="message"></span>Payer par transfert</a>
-        <p class="pro-direct" id="pro-direct"></p>
-      </aside>
-    </div>
+      </div>
 
-    <ul class="facts">
-      <li><span data-icon="lock"></span><div><b>Vos fichiers restent chez vous</b><span>Le scanner, la photo et la compression travaillent dans votre téléphone. Rien n’est envoyé sur Internet.</span></div></li>
-      <li><span data-icon="signal"></span><div><b>Économe en données</b><span>Aucun envoi de fichiers lourds. Le site s’installe sur l’écran d’accueil comme une application.</span></div></li>
-      <li><span data-icon="pin"></span><div><b>Adapté au Niger</b><span>Montants en FCFA et en lettres, WhatsApp, mobile money, formats de photos demandés par les administrations.</span></div></li>
-    </ul>
-  </main>
+      <div class="stage" aria-hidden="true">
+        <div class="phone"><div class="screen">
+          <div class="scr-top"><span>Facturo</span></div>
+          <div class="inv">
+            <div class="inv-h"><b>Facture FA-2026-014</b><span class="tag">Envoyée</span></div>
+            <div class="inv-l"><span>Impression affiches</span><span>85 000</span></div>
+            <div class="inv-l"><span>Création logo</span><span>60 000</span></div>
+            <div class="inv-l"><span>Livraison</span><span>5 000</span></div>
+            <div class="inv-t"><span>Total FCFA</span><span>150 000</span></div>
+          </div>
+          <div class="scr-btn"><span data-icon="message"></span>Envoyer sur WhatsApp</div>
+          <div class="mini">
+            <div><span data-icon="scan"></span>Scanner</div>
+            <div><span data-icon="idcard"></span>Photo d’identité</div>
+            <div><span data-icon="compress"></span>Compresser</div>
+            <div><span data-icon="receipt"></span>Devis</div>
+          </div>
+        </div></div>
+        <div class="float f1"><span class="ico" data-icon="scan"></span><div><b>Scan terminé</b><small>3 pages, PDF de 1,2 Mo</small></div></div>
+        <div class="float f2"><span class="ico" data-icon="idcard"></span><div><b>Photo 35 × 45 mm</b><small>Fond blanc, prête à imprimer</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="outils">
+    <div class="c">
+      <div class="s-head">
+        <h2>Quatre outils pour les démarches de tous les jours.</h2>
+        <p>Chaque outil fait une chose, et la fait bien. Un seul compte pour tous.</p>
+      </div>
+      <ul class="tools">
+        <li><a class="tool" href="scanner/">
+          <span class="tool-ic" data-icon="scan"></span>
+          <span class="tool-name">Scanner de documents</span>
+          <span class="tool-desc">Photographiez vos pages : elles sont redressées, nettoyées et réunies dans un seul PDF.</span>
+          <span class="tool-go">Ouvrir le scanner <span data-icon="chevronRight"></span></span>
+        </a></li>
+        <li><a class="tool" href="photo-identite/">
+          <span class="tool-ic" data-icon="idcard"></span>
+          <span class="tool-name">Photo d’identité</span>
+          <span class="tool-desc">Passeport, visa, concours : le bon format, un fond uni et une planche prête à imprimer.</span>
+          <span class="tool-go">Créer ma photo <span data-icon="chevronRight"></span></span>
+        </a></li>
+        <li><a class="tool" href="compresser/">
+          <span class="tool-ic" data-icon="compress"></span>
+          <span class="tool-name">Compresser un PDF ou une vidéo</span>
+          <span class="tool-desc">Passez sous la taille exigée par une plateforme, ou allégez une vidéo pour WhatsApp.</span>
+          <span class="tool-go">Alléger un fichier <span data-icon="chevronRight"></span></span>
+        </a></li>
+        <li><a class="tool" href="facturo/">
+          <span class="tool-ic" data-icon="receipt"></span>
+          <span class="tool-name">Facturo</span>
+          <span class="tool-desc">Devis et factures en FCFA, envoyés sur WhatsApp, avec le suivi des paiements et des relances.</span>
+          <span class="tool-go">Créer une facture <span data-icon="chevronRight"></span></span>
+        </a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="s steps-wrap">
+    <div class="c">
+      <div class="s-head"><h2>Simple comme un message.</h2><p>Pas d’application à télécharger, pas de formulaire à remplir pour essayer.</p></div>
+      <ol class="steps">
+        <li><b>Choisissez un outil</b><span>Ouvrez le site sur votre téléphone ou votre ordinateur.</span></li>
+        <li><b>Ajoutez votre fichier</b><span>Prenez une photo ou choisissez un fichier. Tout se fait sur votre appareil.</span></li>
+        <li><b>Téléchargez ou partagez</b><span>Récupérez le résultat, ou envoyez-le directement sur WhatsApp.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="s" id="pro">
+    <div class="c">
+      <div class="proband">
+        <div>
+          <h2>Kayan Aiki Pro, pour ne plus compter vos essais.</h2>
+          <p>Les outils restent gratuits chaque jour dans la limite de quelques utilisations. Pro retire toutes les limites pour un prix qui tient dans un forfait de recharge.</p>
+          <ul class="ka-checks">
+            <li><span data-icon="check"></span><span>Tous les outils, sans limite quotidienne</span></li>
+            <li><span data-icon="check"></span><span>Gros fichiers et longues vidéos</span></li>
+            <li><span data-icon="check"></span><span>Devis et factures illimités</span></li>
+          </ul>
+        </div>
+        <div class="price-card">
+          <div class="lab">Abonnement mensuel</div>
+          <div class="price" id="pro-price">1 000 FCFA <span>par mois</span></div>
+          <p class="ka-small" style="margin:0 0 1rem">12 mois pour le prix de 10.</p>
+          <a class="btn primary block" href="paiement/">S’abonner</a>
+          <a class="btn block" id="pro-wa" target="_blank" rel="noopener" style="margin-top:.6rem"><span data-icon="message"></span>Payer par transfert</a>
+          <p class="pro-direct" id="pro-direct"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" style="padding-top:0">
+    <div class="c">
+      <ul class="facts">
+        <li><span class="ico" data-icon="lock"></span><b>Vos fichiers restent chez vous</b><span class="t">Le scanner, la photo et la compression travaillent dans votre téléphone. Rien n’est envoyé sur Internet.</span></li>
+        <li><span class="ico" data-icon="signal"></span><b>Économe en données</b><span class="t">Aucun envoi de fichiers lourds. Le site s’installe sur l’écran d’accueil comme une application.</span></li>
+        <li><span class="ico" data-icon="pin"></span><b>Adapté au Niger</b><span class="t">Montants en FCFA et en lettres, WhatsApp, mobile money, formats de photos demandés par les administrations.</span></li>
+      </ul>
+    </div>
+  </section>
 
   <footer>
-    <span>Kayan Aiki</span>
-    <a id="foot-wa" target="_blank" rel="noopener"></a>
+    <div class="c">
+      <b>Kayan Aiki</b>
+      <a id="foot-wa" target="_blank" rel="noopener"></a>
+    </div>
   </footer>
 
   <script type="module">

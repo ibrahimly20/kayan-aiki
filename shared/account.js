@@ -257,7 +257,7 @@ export function mountHeader({ title = '', tool = '' } = {}) {
   const header = document.createElement('header');
   header.className = 'ka-top no-print';
   header.innerHTML = `
-    <a class="ka-brand" href="${ROOT}"><span class="ka-mark" aria-hidden="true">KA</span>${BRAND}</a>
+    <a class="ka-brand" href="${ROOT}"><img class="ka-mark" src="${ROOT}icon.svg" alt="" width="30" height="30">${BRAND}</a>
     ${title ? `<span class="ka-sep">/</span><span class="ka-title">${esc(title)}</span>` : ''}
     <div class="ka-account" data-tool="${esc(tool)}"></div>`;
   document.body.prepend(header);
