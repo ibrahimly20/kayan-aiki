@@ -4,8 +4,8 @@ export const BRAND = 'Kayan Aiki';
 // Remplacez ces deux valeurs par celles de votre projet Supabase (Project Settings → API).
 // La clé "anon" est publique par conception : la sécurité repose sur les règles RLS
 // de supabase/schema.sql. Ne mettez JAMAIS la clé "service_role" ici.
-export const SUPABASE_URL = 'https://VOTRE-PROJET.supabase.co';
-export const SUPABASE_ANON_KEY = 'VOTRE_CLE_ANON_PUBLIQUE';
+export const SUPABASE_URL = 'https://tshqwoosoucpqnikhkam.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_usnDcjLc7bxeIyPBbxyV6A_Mr0FdSYQ';
 
 // Indicatif ajouté aux numéros locaux à 8 chiffres pour WhatsApp (227 = Niger)
 export const DEFAULT_COUNTRY_CODE = '227';
