@@ -3,7 +3,7 @@
 import { mountHeader, consumeUse, toast, downloadBlob, canShareFile, shareFile, esc } from '../shared/account.js';
 import { icon, hydrateIcons, ICON_NAMES } from '../shared/icons.js';
 import * as E from './engine.js';
-import { TEMPLATES } from './templates.js';
+import { TEMPLATES, CATEGORIES } from './templates.js';
 import * as store from './store.js';
 
 const TOOL = 'studio';
@@ -712,14 +712,29 @@ async function startModal() {
     <h2>Que voulez-vous créer ?</h2>
     <p class="ka-small">Choisissez un modèle à personnaliser, ou ouvrez une photo pour la retoucher. Votre projet actuel reste enregistré dans Projets.</p>
     <div class="row" style="margin-top:.8rem"><button class="btn primary" id="sm-photo">${icon('image')}Retoucher une photo</button>${hasProjects ? `<button class="btn" id="sm-projects">${icon('folder')}Mes projets</button>` : ''}</div>
+    <div class="tpl-cats" id="cats">${['Tous', ...CATEGORIES].map((c, i) => `<button class="${i ? '' : 'on'}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="tpl-grid" id="tpls"></div>`);
   const grid = $('#tpls', m.el);
-  for (const t of TEMPLATES) {
-    const b = document.createElement('button'); b.className = 'tpl';
-    b.append(tplThumb(t)); b.insertAdjacentHTML('beforeend', `${esc(t.label)}<small>${t.w} × ${t.h}</small>`);
-    b.onclick = () => { newProject(t.build(), t.label); m.close(); };
-    grid.append(b);
-  }
+  const io = new IntersectionObserver((ents) => {
+    for (const en of ents) if (en.isIntersecting) { const b = en.target; io.unobserve(b); b.prepend(tplThumb(b._t)); }
+  }, { root: m.el.querySelector('.st-modal-box'), rootMargin: '200px' });
+  const show = (cat) => {
+    grid.innerHTML = '';
+    const list = TEMPLATES.filter((t) => cat === 'Tous' || t.cat === cat);
+    for (const t of list) {
+      const b = document.createElement('button'); b.className = 'tpl'; b._t = t;
+      b.insertAdjacentHTML('beforeend', `${esc(t.label)}<small>${t.w} × ${t.h}</small>`);
+      b.onclick = () => { newProject(t.build(), t.label); m.close(); };
+      grid.append(b); io.observe(b);
+    }
+    if (!list.length) grid.innerHTML = '<p class="st-empty">Aucun modèle dans cette catégorie.</p>';
+  };
+  show('Tous');
+  $('#cats', m.el).addEventListener('click', (e) => {
+    const c = e.target.closest('[data-c]'); if (!c) return;
+    $('#cats', m.el).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === c));
+    show(c.dataset.c);
+  });
   $('#sm-photo', m.el).onclick = () => { m.close(); newProject(E.newDoc(1080, 1080), 'Photo retouchée'); $('#f-image').click(); };
   const pj = $('#sm-projects', m.el); if (pj) pj.onclick = () => { m.close(); projectsModal(); };
 }

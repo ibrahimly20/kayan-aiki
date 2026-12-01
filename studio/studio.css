@@ -66,7 +66,7 @@ body.studio { height: 100vh; height: 100dvh; display: flex; flex-direction: colu
 
 .st-modal-box { max-width: 760px; max-height: 88vh; overflow-y: auto; }
 .st-modal-box.narrow { max-width: 430px; }
-.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .9rem; margin-top: 1rem; }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .9rem; margin-top: 1rem; }
 .tpl { border: 1px solid var(--rule); border-radius: 14px; padding: .6rem; background: var(--bg); cursor: pointer; text-align: center; font: inherit; font-weight: 700; font-size: .85rem; color: var(--text); }
 .tpl:hover { border-color: var(--ink); }
 .tpl canvas { max-width: 100%; max-height: 170px; display: block; margin: 0 auto .5rem; border-radius: 6px; box-shadow: 0 4px 14px -6px rgba(15, 30, 80, .4); }
@@ -89,3 +89,10 @@ body.studio { height: 100vh; height: 100dvh; display: flex; flex-direction: colu
   .st-bar .lbl { display: none; }
   .st-name { max-width: 120px; flex-basis: 90px; }
 }
+
+.tpl-cats { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1rem; position: sticky; top: -1.8rem; background: var(--paper); padding: .6rem 0; z-index: 2; }
+.tpl-cats button { border: 1px solid var(--rule-strong); background: var(--paper); border-radius: 99px; padding: .4rem .9rem; font: inherit; font-size: .88rem; font-weight: 600; color: var(--text); cursor: pointer; }
+.tpl-cats button:hover { border-color: var(--ink); color: var(--ink); }
+.tpl-cats button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tpl { min-height: 150px; }
+.st-modal-box { max-width: 880px; }

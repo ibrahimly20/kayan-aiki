@@ -73,5 +73,6 @@ Livré : modèles, texte (10 polices), formes, icônes, crayon, images, calques,
 - [ ] Gomme et pinceau sur les photos (calques bitmap)
 - [ ] Rognage libre (poignées de découpe) en plus du recadrage dans le cadre
 - [ ] Synchronisation des projets sur le compte (Pro)
-- [ ] Davantage de modèles (Tabaski, mariage, boutique, école) et de polices
+- [x] 41 modèles en 6 catégories (commerce, événements, fêtes, emploi et études, professionnel, réseaux sociaux)
+- [ ] Davantage de polices et de modèles (santé, associations, agriculture)
 - [ ] Code QR, tableaux, dégradés sur les textes

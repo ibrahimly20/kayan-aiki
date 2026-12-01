@@ -190,12 +190,12 @@ function imageFrame(L, asset, px) {
 
 export function drawLayer(ctx, L, env) {
   if (L.hidden) return;
+  const lines = L.type === 'text' ? layoutText(L) : null; // met à jour la hauteur avant de positionner
   ctx.save();
   ctx.translate(L.x + L.w / 2, L.y + L.h / 2);
   ctx.rotate((L.rot * Math.PI) / 180);
   ctx.globalAlpha = L.opacity;
   if (L.type === 'text') {
-    const lines = layoutText(L);
     if (L.bg) { ctx.fillStyle = L.bg; ctx.fillRect(-L.w / 2, -L.h / 2, L.w, L.h); }
     ctx.font = fontStr(L); ctx.textBaseline = 'top'; ctx.fillStyle = L.color; ctx.textAlign = L.align;
     if (L.shadow) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = L.size * 0.18; ctx.shadowOffsetY = L.size * 0.06; }
