@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outils PDF : fusionner, découper, réorganiser — Kayan Aiki</title>
+  <meta name="description" content="Fusionnez plusieurs PDF et photos en un seul fichier, extrayez des pages, séparez un PDF ou faites pivoter des pages. Gratuit, sans envoi de fichiers.">
+  <meta name="theme-color" content="#1a56ff">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .files { list-style: none; margin: 0; padding: 0; }
+    .files li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: .8rem; align-items: center; padding: .7rem .2rem; border-top: 1px solid var(--rule); }
+    .files li:first-child { border-top: 0; }
+    .files .ic-box { width: 36px; height: 36px; border-radius: 10px; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; }
+    .files .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .files small { color: var(--muted); }
+    .files .acts { display: flex; gap: .25rem; }
+    .pgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .8rem; margin-top: 1rem; }
+    .pg { position: relative; border: 2px solid var(--rule); border-radius: 12px; background: var(--paper); padding: .4rem; cursor: pointer; text-align: center; }
+    .pg canvas { width: 100%; height: 150px; object-fit: contain; display: block; background: #f3f4f6; border-radius: 6px; transition: transform .15s; }
+    .pg small { display: block; margin-top: .3rem; font-weight: 700; font-size: .8rem; color: var(--muted); }
+    .pg.on { border-color: var(--ink); }
+    .pg.on small { color: var(--ink); }
+    .pg:not(.on) { opacity: .45; }
+    .pg .rot { z-index: 2; position: absolute; top: .55rem; right: .55rem; background: #fff; border: 1px solid var(--rule-strong); border-radius: 8px; padding: .2rem; display: grid; cursor: pointer; }
+    .pg .rot:hover { border-color: var(--ink); color: var(--ink); }
+    .pg .tick { z-index: 2; pointer-events: none; position: absolute; top: .55rem; left: .55rem; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
+    .pg:not(.on) .tick { display: none; }
+    .pg .tick .ic { width: 14px; height: 14px; stroke-width: 3; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Outils PDF</h1>
+    <p class="lead">Réunissez plusieurs documents en un seul, ou gardez seulement les pages utiles d’un PDF.</p>
+    <p class="privacy"><span data-icon="lock"></span>Vos fichiers restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="merge"><span data-icon="layers"></span>Fusionner</button>
+      <button type="button" data-tab="pages"><span data-icon="file"></span>Découper et réorganiser</button>
+    </div>
+
+    <!-- Fusionner -->
+    <section id="tab-merge">
+      <div class="drop" id="merge-drop">
+        <div class="drop-icon" data-icon="layers"></div>
+        <label class="btn primary big"><span data-icon="plus"></span>Ajouter des fichiers<input id="merge-files" type="file" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+        <div class="small muted">PDF, JPG, PNG ou WebP. Glissez-les ici, ou ajoutez-en plusieurs fois.</div>
+      </div>
+      <div class="card" id="merge-panel" hidden style="margin-top:1rem">
+        <h2>Ordre des documents (<span id="merge-count">0</span>)</h2>
+        <ul class="files" id="merge-list"></ul>
+        <label style="margin-top:.8rem">Nom du fichier<input id="merge-name" value="documents-fusionnes"></label>
+        <p class="small muted" id="merge-status"></p>
+        <div id="merge-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn" id="merge-share" type="button" hidden><span data-icon="share"></span>Partager</button>
+          <button class="btn primary big" id="merge-go" type="button">Fusionner en un PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pages -->
+    <section id="tab-pages" hidden>
+      <div class="drop" id="pages-drop">
+        <div class="drop-icon" data-icon="file"></div>
+        <label class="btn primary big">Choisir un PDF<input id="pages-file" type="file" accept="application/pdf,.pdf" hidden></label>
+        <div class="small muted">ou glissez le fichier ici</div>
+      </div>
+      <div class="card" id="pages-panel" hidden style="margin-top:1rem">
+        <p id="pages-info"></p>
+        <p class="small muted">Touchez une page pour la garder ou la retirer. Utilisez le bouton de rotation pour redresser une page.</p>
+        <div class="row">
+          <button class="btn sm" id="sel-all" type="button">Tout garder</button>
+          <button class="btn sm" id="sel-none" type="button">Tout retirer</button>
+          <button class="btn sm" id="sel-rev" type="button">Inverser l’ordre</button>
+        </div>
+        <div class="pgs" id="pgs"></div>
+        <div class="grid2" style="margin-top:1rem">
+          <label>Séparer par plages (facultatif)<input id="ranges" placeholder="Exemple : 1-3, 4-6, 7"></label>
+          <label>Nom du fichier<input id="pages-name" value="document"></label>
+        </div>
+        <p class="small muted" id="pages-status"></p>
+        <div id="pages-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn" id="pages-split" type="button">Séparer en plusieurs PDF (ZIP)</button>
+          <button class="btn primary big" id="pages-go" type="button">Créer le PDF des pages gardées</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="pdf.js"></script>
+</body>
+</html>

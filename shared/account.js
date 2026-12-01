@@ -56,7 +56,7 @@ export function getSettings() {
 // Sans compte : ANON_DAILY_TRIALS essai(s) par outil et par jour, comptés sur l'appareil.
 // Avec compte : limite comptée par le serveur (fonction use_tool), impossible à remettre à zéro.
 // Pro : illimité.
-const TOOL_NAMES = { scanner: 'le scanner', photo: 'la photo d’identité', pdf: 'la compression PDF', video: 'la compression vidéo', studio: 'le Studio' };
+const TOOL_NAMES = { scanner: 'le scanner', photo: 'la photo d’identité', pdf: 'la compression PDF', video: 'la compression vidéo', studio: 'le Studio', pdftools: 'les outils PDF' };
 const localDay = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10); // heure du Niger
 const dayKey = (tool, scope) => `ka-${scope}-${tool}-${localDay()}`;
 function readLocal(tool, scope) {
@@ -67,7 +67,7 @@ function bumpLocal(tool, scope) {
 }
 
 let quotaPromise = null;
-/** Utilisations restantes aujourd'hui : { pro, limit, remaining: { scanner, photo, pdf, video, studio } } */
+/** Utilisations restantes aujourd'hui : { pro, limit, remaining: { scanner, photo, pdf, video, studio, pdftools } } */
 export function getQuota(force = false) {
   if (quotaPromise && !force) return quotaPromise;
   quotaPromise = (async () => {
