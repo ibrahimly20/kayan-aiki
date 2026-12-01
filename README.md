@@ -35,8 +35,8 @@ Les limites de Facturo sont vérifiées **côté serveur** (trigger Postgres). C
 2. **SQL Editor → New query** : collez `supabase/schema.sql`, puis **Run**. Le script peut être relancé sans risque.
 3. **Project Settings → API** : copiez la *Project URL* et la clé *anon public* dans `shared/config.js`.
 4. **Authentication → URL Configuration** :
-   - *Site URL* : `https://ibrahimly20.github.io/kayan-aiki/`
-   - *Redirect URLs* : la même adresse, plus `https://ibrahimly20.github.io/kayan-aiki/compte/`
+   - *Site URL* : `https://kayan-aiki.ibrahimly.com/`
+   - *Redirect URLs* : la même adresse, plus `https://kayan-aiki.ibrahimly.com/compte/`
 
 Ne mettez **jamais** la clé `service_role` ni la clé secrète iMoney dans ce dépôt.
 
@@ -62,9 +62,12 @@ Puis, dans le tableau de bord iMoney → **Développeurs → Webhooks → Ajoute
 2. Le bouton du SDK iMoney ouvre le paiement.
 3. Le callback du navigateur, le webhook et le retour sur `compte/` appellent la fonction `ipay`. Celle-ci **relit toujours le statut auprès de l'API iMoney** avec la clé secrète avant d'activer le Pro (`apply_pro_payment`). Le montant payé doit être au moins égal au montant attendu, et l'activation n'a lieu qu'une seule fois par référence.
 
-### 3. GitHub Pages
-**Settings → Pages → Build and deployment** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
-Le site sera en ligne sur `https://ibrahimly20.github.io/kayan-aiki/`.
+### 3. GitHub Pages et sous-domaine
+1. **Settings → Pages → Build and deployment** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
+2. Chez le gestionnaire DNS de `ibrahimly.com`, ajoutez un enregistrement **CNAME** : nom `kayan-aiki`, valeur `ibrahimly20.github.io`.
+3. **Settings → Pages → Custom domain** : `kayan-aiki.ibrahimly.com` (déjà déclaré par le fichier `CNAME` du dépôt), puis cochez **Enforce HTTPS** dès que possible.
+
+Le site sera en ligne sur `https://kayan-aiki.ibrahimly.com/`.
 
 ### 4. Devenir administrateur
 Créez votre compte depuis `compte/`, puis exécutez dans le SQL Editor :
