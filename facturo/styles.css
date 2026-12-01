@@ -1,33 +1,35 @@
 :root {
-  --primary: #0b6b53;
-  --primary-dark: #08513f;
-  --accent: #e0782a;
+  --primary: #1d3b8b;
+  --primary-dark: #142a66;
+  --primary-soft: #eaeef8;
+  --accent: #d2600f;
   --wa: #25d366;
-  --bg: #f4f6f5;
+  --bg: #f3f4f6;
   --card: #fff;
-  --text: #1c2421;
-  --muted: #66736e;
-  --border: #dfe5e2;
-  --danger: #c0392b;
-  --good: #11804f;
-  --warn: #b45309;
-  --radius: 12px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text: #16181d;
+  --muted: #5b616d;
+  --border: #dde1e7;
+  --border-strong: #c4cad3;
+  --danger: #b3332a;
+  --good: #1b7448;
+  --warn: #9c5700;
+  --radius: 10px;
+  font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; font-family: inherit; }
 a { color: var(--primary); }
 h1 { font-size: 1.45rem; margin: 0; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 h2 { font-size: 1.05rem; margin: 0 0 .8rem; display: flex; align-items: center; gap: .5rem; }
 code { background: #eef2f0; padding: 0 .3em; border-radius: 4px; }
 
 /* Barre du haut */
-.topbar { background: var(--primary); color: #fff; display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
-.topbar .brand { color: #fff; font-weight: 800; text-decoration: none; font-size: 1.15rem; }
+.topbar { background: #fff; color: var(--text); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.topbar .brand { color: var(--text); font-weight: 700; text-decoration: none; font-size: 1.15rem; }
 .topbar nav { display: flex; gap: .2rem; flex-wrap: wrap; flex: 1; align-items: center; }
-.topbar nav a { color: #e3f3ee; text-decoration: none; padding: .35rem .65rem; border-radius: 8px; font-size: .92rem; }
-.topbar nav a.active, .topbar nav a:hover { background: rgba(255,255,255,.16); color: #fff; }
-.topbar .link { color: #e3f3ee; margin-left: auto; }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: .35rem .65rem; border-radius: 8px; font-size: .92rem; }
+.topbar nav a.active, .topbar nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.topbar .link { color: var(--muted); margin-left: auto; }
 .banner { background: #fff4e5; color: #7a3e00; padding: .6rem 1rem; text-align: center; border-bottom: 1px solid #f3d3a7; }
 
 main { max-width: 1050px; margin: 0 auto; padding: 1.2rem 1rem 4rem; }
@@ -81,7 +83,7 @@ input[type=search] { margin-bottom: .6rem; }
 /* Connexion */
 .auth { max-width: 400px; margin: 8vh auto 0; text-align: center; }
 .auth form { text-align: left; }
-.brand.big { font-size: 2.2rem; font-weight: 800; color: var(--primary); }
+.brand.big { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
 
 /* Statistiques */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
@@ -90,9 +92,9 @@ input[type=search] { margin-bottom: .6rem; }
 .stat-value { font-size: 1.3rem; font-weight: 700; margin-top: .15rem; }
 .stat.good .stat-value { color: var(--good); }
 .stat.warn .stat-value { color: var(--warn); }
-.count { background: var(--accent); color: #fff; border-radius: 99px; font-size: .75rem; padding: .05rem .5rem; }
+.count { background: var(--primary); color: #fff; border-radius: 99px; font-size: .75rem; padding: .05rem .5rem; }
 .quota .bar { height: 8px; background: #e7ecea; border-radius: 99px; margin: .5rem 0; overflow: hidden; }
-.quota .bar span { display: block; height: 100%; background: var(--accent); }
+.quota .bar span { display: block; height: 100%; background: var(--primary); }
 
 /* Listes & tableaux */
 .list { list-style: none; margin: 0; padding: 0; }
@@ -133,13 +135,13 @@ table.data tr[data-href]:hover { background: #f7faf9; }
 
 /* ---------- Document (devis/facture) ---------- */
 .sheet-wrap { margin-bottom: 1rem; }
-.sheet { position: relative; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 2.2rem 2.4rem; max-width: 820px; margin: 0 auto; box-shadow: 0 6px 24px rgba(0,0,0,.05); overflow: hidden; }
+.sheet { position: relative; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 2.2rem 2.4rem; max-width: 820px; margin: 0 auto; overflow: hidden; }
 .sheet-head { display: flex; justify-content: space-between; gap: 1.5rem; border-bottom: 3px solid var(--primary); padding-bottom: 1rem; margin-bottom: 1.2rem; }
-.co-name { font-size: 1.3rem; font-weight: 800; color: var(--primary); margin-bottom: .25rem; }
+.co-name { font-size: 1.3rem; font-weight: 700; color: var(--text); margin-bottom: .25rem; }
 .doc-meta { text-align: right; font-size: .92rem; }
-.doc-title { font-size: 1.6rem; font-weight: 800; letter-spacing: .06em; color: var(--accent); }
+.doc-title { font-size: 1.6rem; font-weight: 700; letter-spacing: .02em; color: var(--primary); }
 .bill-to { background: #f6f8f7; border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1.2rem; max-width: 60%; }
-.label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; margin-bottom: .2rem; }
+.label { font-size: .8rem; color: var(--muted); font-weight: 600; margin-bottom: .2rem; }
 table.lines { width: 100%; border-collapse: collapse; font-size: .92rem; }
 table.lines th { background: var(--primary); color: #fff; text-align: left; padding: .5rem .6rem; font-weight: 600; }
 table.lines th.num { text-align: right; }
@@ -185,3 +187,6 @@ body.public .actions { margin: .5rem auto 1rem; }
   .bill-to, .stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .brand-sep { opacity: .5; margin: 0 -.5rem; }
+
+.ic { width: 1.1em; height: 1.1em; flex: none; vertical-align: -.18em; }
+.topbar .brand-sep { color: var(--border-strong); }

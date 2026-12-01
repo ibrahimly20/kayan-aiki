@@ -18,7 +18,7 @@ create table if not exists public.admins (
 create table if not exists public.app_settings (
   id int primary key default 1 check (id = 1),
   free_monthly_docs int not null default 10 check (free_monthly_docs >= 0),
-  pro_monthly_price int not null default 2000 check (pro_monthly_price >= 0),
+  pro_monthly_price int not null default 1000 check (pro_monthly_price >= 0),
   payment_instructions text default 'Paiement en ligne via iMoney, ou paiement direct au +227 99 73 56 15 par Nita, Amana, MyNita, AmanaTa, iMoney Finance ou Airtel Money, puis envoi du reçu sur WhatsApp au même numéro.',
   support_whatsapp text default '22799735615'
 );

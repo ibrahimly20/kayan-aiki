@@ -1,5 +1,5 @@
 import {
-  mountHeader, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
+  mountHeader, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile, icon,
 } from '../shared/account.js';
 import { BRAND } from '../shared/config.js';
 import { defaultCorners, fullCorners, detectDocument, warpPerspective, applyFilter, rotate90 } from './imaging.js';
@@ -93,10 +93,10 @@ function renderPages() {
     const acts = document.createElement('div');
     acts.className = 'acts';
     acts.innerHTML = `
-      <button type="button" data-a="up" title="Monter" ${i === 0 ? 'disabled' : ''}>↑</button>
-      <button type="button" data-a="down" title="Descendre" ${i === pages.length - 1 ? 'disabled' : ''}>↓</button>
-      <button type="button" data-a="edit" title="Ajuster">✎</button>
-      <button type="button" data-a="del" title="Supprimer">🗑</button>`;
+      <button type="button" data-a="up" title="Monter" aria-label="Monter la page" ${i === 0 ? 'disabled' : ''}>${icon('arrowUp')}</button>
+      <button type="button" data-a="down" title="Descendre" aria-label="Descendre la page" ${i === pages.length - 1 ? 'disabled' : ''}>${icon('arrowDown')}</button>
+      <button type="button" data-a="edit" title="Ajuster" aria-label="Ajuster la page">${icon('pencil')}</button>
+      <button type="button" data-a="del" title="Supprimer" aria-label="Supprimer la page">${icon('trash')}</button>`;
     acts.addEventListener('click', (e) => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'up' && i > 0) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
@@ -298,7 +298,7 @@ async function exportPdf() {
     downloadBlob(lastFile, lastFile.name);
     const res = $('#result');
     res.hidden = false;
-    res.innerHTML = `✅ <span><b>${lastFile.name}</b><br><span class="small muted">${pages.length} page${pages.length > 1 ? 's' : ''} · ${formatBytes(lastFile.size)} · téléchargé</span></span>`;
+    res.innerHTML = `${icon('checkCircle')}<span><b>${lastFile.name}</b><br><span class="small muted">${pages.length} page${pages.length > 1 ? 's' : ''}, ${formatBytes(lastFile.size)}. Le fichier a été téléchargé.</span></span>`;
     $('#share').hidden = !canShareFile(lastFile);
   } catch (e) {
     console.error(e);

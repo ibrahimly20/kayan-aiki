@@ -3,6 +3,7 @@ import {
   SUPABASE_URL, SUPABASE_ANON_KEY,
   BRAND, SUPPORT_WHATSAPP, SUPPORT_WHATSAPP_DISPLAY, ANON_DAILY_TRIALS, DEFAULT_FREE_DAILY_USES, DEFAULT_PRO_PRICE, DIRECT_PAYMENT_METHODS,
 } from './config.js';
+import { icon, hydrateIcons } from './icons.js';
 
 export const ROOT = new URL('../', import.meta.url).href;
 export const isConfigured = !SUPABASE_URL.includes('VOTRE-PROJET') && !SUPABASE_ANON_KEY.startsWith('VOTRE');
@@ -150,13 +151,13 @@ export async function accountModal(reason = '') {
   el.className = 'ka-modal';
   el.innerHTML = `
     <div class="ka-modal-box" role="dialog" aria-modal="true" aria-labelledby="ka-acc-title">
-      <button class="ka-close" aria-label="Fermer">×</button>
+      <button class="ka-close" aria-label="Fermer">${icon('close')}</button>
       <h2 id="ka-acc-title">Continuez gratuitement</h2>
       ${reason ? `<p class="ka-reason">${esc(reason)}</p>` : ''}
-      <p>Créez un compte gratuit pour obtenir <b>${s.free_daily_tool_uses ?? DEFAULT_FREE_DAILY_USES} utilisations par jour</b> de chaque outil. Cela prend 30 secondes.</p>
+      <p>Avec un compte gratuit, vous avez <b>${s.free_daily_tool_uses ?? DEFAULT_FREE_DAILY_USES} utilisations par jour</b> de chaque outil.</p>
       <a class="btn primary block" href="${ROOT}compte/?next=${next}">Créer un compte gratuit</a>
       <p class="ka-small center" style="margin:.7rem 0 .3rem">Déjà inscrit ? <a href="${ROOT}compte/?next=${next}">Se connecter</a></p>
-      <p class="ka-small center">Besoin de plus ? <button class="link ka-go-pro" type="button">Découvrir Pro (illimité)</button></p>
+      <p class="ka-small center">Besoin de plus ? <button class="link ka-go-pro" type="button">Voir l’offre Pro</button></p>
     </div>`;
   const close = () => el.remove();
   el.addEventListener('click', (e) => {
@@ -194,28 +195,29 @@ export async function proModal(reason = '') {
   el.className = 'ka-modal';
   el.innerHTML = `
     <div class="ka-modal-box" role="dialog" aria-modal="true" aria-labelledby="ka-pro-title">
-      <button class="ka-close" aria-label="Fermer">×</button>
-      <div class="ka-pill">PRO</div>
-      <h2 id="ka-pro-title">Passez à ${BRAND} Pro</h2>
+      <button class="ka-close" aria-label="Fermer">${icon('close')}</button>
+      <h2 id="ka-pro-title">${BRAND} Pro</h2>
       ${reason ? `<p class="ka-reason">${esc(reason)}</p>` : ''}
       <ul class="ka-checks">
-        <li>Tous les outils sans limite quotidienne</li>
-        <li>Gros fichiers, longues vidéos, PDF de plusieurs pages</li>
-        <li>Facturo : devis et factures illimités</li>
+        <li>${icon('check')}<span>Tous les outils, sans limite quotidienne</span></li>
+        <li>${icon('check')}<span>Gros fichiers, longues vidéos, PDF de plusieurs pages</span></li>
+        <li>${icon('check')}<span>Devis et factures illimités dans Facturo</span></li>
       </ul>
-      <p class="ka-price">${fmt(s.pro_monthly_price)} FCFA <span>/ mois · 12 mois = 10 payés</span></p>
-      <a class="btn primary block" href="${ROOT}paiement/">Payer en ligne · activation immédiate</a>
+      <p class="ka-price">${fmt(s.pro_monthly_price)} FCFA <span>par mois</span></p>
+      <p class="ka-small">12 mois pour le prix de 10.</p>
+      <a class="btn primary block big" href="${ROOT}paiement/">${icon('card')}Payer en ligne</a>
       <details class="ka-direct">
-        <summary>Ou payer directement au ${SUPPORT_WHATSAPP_DISPLAY}</summary>
-        <p class="ka-small">Envoyez le montant au <b>${SUPPORT_WHATSAPP_DISPLAY}</b> par ${DIRECT_PAYMENT_METHODS.join(', ')}, puis envoyez le reçu sur WhatsApp au même numéro. Activation dès vérification.</p>
-        <a class="btn wa block" target="_blank" rel="noopener" href="${await subscribeLink()}">Envoyer mon reçu sur WhatsApp</a>
+        <summary>Payer par transfert au ${SUPPORT_WHATSAPP_DISPLAY}</summary>
+        <p class="ka-small">Envoyez le montant au <b>${SUPPORT_WHATSAPP_DISPLAY}</b> par ${DIRECT_PAYMENT_METHODS.join(', ')}, puis envoyez le reçu sur WhatsApp au même numéro. Nous activons votre abonnement après vérification.</p>
+        <a class="btn wa block" target="_blank" rel="noopener" href="${await subscribeLink()}">${icon('message')}Envoyer le reçu sur WhatsApp</a>
       </details>
-      ${acc.user ? '' : `<p class="ka-small center">L’abonnement est lié à votre compte.<br><a href="${ROOT}compte/?next=${next}">Se connecter ou créer un compte</a></p>`}
+      ${acc.user ? '' : `<p class="ka-small center" style="margin-top:1rem">L’abonnement est rattaché à votre compte. <a href="${ROOT}compte/?next=${next}">Se connecter</a></p>`}
     </div>`;
   const close = () => el.remove();
   el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('.ka-close')) close(); });
   document.addEventListener('keydown', function onKey(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); } });
   document.body.append(el);
+  el.querySelector('.btn.primary')?.focus();
 }
 
 // ---------- En-tête commun ----------
@@ -225,7 +227,7 @@ async function refreshChip(toolKey) {
   const acc = await getAccount();
   const tool = toolKey || chipEl.dataset.tool;
   if (acc.pro) {
-    chipEl.innerHTML = `<a class="ka-chip pro" href="${ROOT}compte/">PRO ✓</a>`;
+    chipEl.innerHTML = `${adminLink(acc)}<a class="ka-chip pro" href="${ROOT}compte/">${icon('check')}Pro</a>`;
     return;
   }
   let left = '';
@@ -237,9 +239,12 @@ async function refreshChip(toolKey) {
       left = `<span class="ka-left">${n} ${word} aujourd’hui</span>`;
     }
   }
-  chipEl.innerHTML = `${left}<button class="ka-chip go-pro" type="button">Passer Pro</button>
-    ${acc.user ? `<a class="ka-chip" href="${ROOT}compte/">Mon compte</a>` : `<a class="ka-chip" href="${ROOT}compte/?next=${encodeURIComponent(location.href)}">Se connecter</a>`}`;
+  chipEl.innerHTML = `${left}${adminLink(acc)}<button class="ka-chip go-pro" type="button">Passer Pro</button>
+    ${acc.user ? `<a class="ka-chip" href="${ROOT}compte/">${icon('user')}Mon compte</a>` : `<a class="ka-chip" href="${ROOT}compte/?next=${encodeURIComponent(location.href)}">Se connecter</a>`}`;
   chipEl.querySelector('.go-pro').addEventListener('click', () => proModal());
+}
+function adminLink(acc) {
+  return acc.is_admin ? `<a class="ka-chip ka-admin" href="${ROOT}admin/">Administration</a>` : '';
 }
 /** Change l'outil affiché dans le compteur (ex. onglets PDF / vidéo). */
 export function setHeaderTool(tool) {
@@ -252,12 +257,13 @@ export function mountHeader({ title = '', tool = '' } = {}) {
   const header = document.createElement('header');
   header.className = 'ka-top no-print';
   header.innerHTML = `
-    <a class="ka-brand" href="${ROOT}">${BRAND}</a>
+    <a class="ka-brand" href="${ROOT}"><span class="ka-mark" aria-hidden="true">KA</span>${BRAND}</a>
     ${title ? `<span class="ka-sep">/</span><span class="ka-title">${esc(title)}</span>` : ''}
     <div class="ka-account" data-tool="${esc(tool)}"></div>`;
   document.body.prepend(header);
   chipEl = header.querySelector('.ka-account');
   refreshChip(tool);
+  hydrateIcons();
   registerSW();
 }
 
@@ -311,4 +317,4 @@ export function registerSW() {
   }
 }
 
-export { esc, fmt };
+export { esc, fmt, icon, hydrateIcons };

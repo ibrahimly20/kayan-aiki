@@ -24,7 +24,7 @@ export const IPAY_ENV = 'live';
 export const PAY_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/ipay`;
 
 // Prix affiché si les réglages en ligne ne sont pas accessibles
-export const DEFAULT_PRO_PRICE = 2000;
+export const DEFAULT_PRO_PRICE = 1000;
 
 // Essais par outil et par jour SANS compte (comptés sur l'appareil).
 // Avec un compte gratuit, la limite est comptée par le serveur et se règle dans l'administration.

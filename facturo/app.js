@@ -253,7 +253,7 @@ async function renderDashboard() {
     <div class="card quota">
       <div>Plan gratuit : <b>${createdThisMonth} / ${limit}</b> documents ce mois-ci.</div>
       <div class="bar"><span style="width:${Math.min(100, (createdThisMonth / Math.max(limit, 1)) * 100)}%"></span></div>
-      <a href="#/abonnement" class="small">Passer en Pro pour un usage illimité →</a>
+      <a href="#/abonnement" class="small">Passer en Pro pour un usage illimité</a>
     </div>`;
 
   app.innerHTML = `
@@ -285,7 +285,7 @@ async function renderDashboard() {
   $$('[data-late]').forEach((b) => b.addEventListener('click', safe(async () => {
     const { d, rest } = late[Number(b.dataset.late)];
     await remind(d, d.clients, rest);
-    b.textContent = 'Relancé ✓';
+    b.textContent = 'Relance envoyée';
   })));
 }
 
@@ -531,7 +531,7 @@ async function renderDoc(id) {
 
   app.innerHTML = `
     <div class="page-head no-print">
-      <div><a href="#/documents?kind=${d.kind}" class="muted small">← ${isF ? 'Factures' : 'Devis'}</a>
+      <div><a href="#/documents?kind=${d.kind}" class="muted small">Retour aux ${isF ? 'factures' : 'devis'}</a>
       <h1>${esc(d.number)} ${badge(st)}</h1></div>
     </div>
     <div class="actions no-print">${acts.join('')}</div>

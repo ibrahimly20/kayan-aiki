@@ -5,26 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compresser un PDF ou une vidéo — Kayan Aiki</title>
   <meta name="description" content="Réduisez la taille d’un PDF pour un dossier en ligne, ou d’une vidéo pour WhatsApp. Sans envoi de fichiers.">
-  <meta name="theme-color" content="#0b6b53">
+  <meta name="theme-color" content="#1d3b8b">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../shared/base.css">
 </head>
 <body>
   <main class="wrap">
     <h1>Compresser un PDF ou une vidéo</h1>
     <p class="lead">Faites passer un PDF sous la taille exigée par une plateforme, ou allégez une vidéo pour l’envoyer sur WhatsApp.</p>
-    <p class="privacy">🔒 Vos fichiers restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+    <p class="privacy"><span data-icon="lock"></span>Vos fichiers restent sur votre appareil : rien n’est envoyé sur Internet.</p>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="active" data-tab="pdf">📄 PDF</button>
-      <button type="button" data-tab="video">🎬 Vidéo</button>
+      <button type="button" class="active" data-tab="pdf"><span data-icon="file"></span>PDF</button>
+      <button type="button" data-tab="video"><span data-icon="video"></span>Vidéo</button>
     </div>
 
     <!-- PDF -->
     <section id="tab-pdf">
       <div class="drop" id="pdf-drop">
-        <div class="big-icon">📄</div>
+        <div class="drop-icon" data-icon="file"></div>
         <label class="btn primary big">Choisir un PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden></label>
         <div class="small muted">ou glissez le fichier ici</div>
       </div>
@@ -47,7 +50,7 @@
         <p class="small muted" id="pdf-status"></p>
         <div id="pdf-result" class="result" hidden></div>
         <div class="row end" style="margin-top:.8rem">
-          <button class="btn wa" id="pdf-share" type="button" hidden>Partager (WhatsApp…)</button>
+          <button class="btn" id="pdf-share" type="button" hidden><span data-icon="share"></span>Partager</button>
           <button class="btn primary big" id="pdf-go" type="button">Compresser le PDF</button>
         </div>
         <p class="note">Les pages sont converties en images : le texte ne sera plus sélectionnable. C’est idéal pour les documents scannés et les dossiers à déposer en ligne.</p>
@@ -57,7 +60,7 @@
     <!-- Vidéo -->
     <section id="tab-video" hidden>
       <div class="drop" id="vid-drop">
-        <div class="big-icon">🎬</div>
+        <div class="drop-icon" data-icon="video"></div>
         <label class="btn primary big">Choisir une vidéo<input id="vid-file" type="file" accept="video/*" hidden></label>
         <div class="small muted">ou glissez le fichier ici</div>
       </div>
@@ -74,7 +77,7 @@
           </label>
           <label>Taille maximale
             <select id="vid-target">
-              <option value="16">16 Mo (limite WhatsApp classique)</option>
+              <option value="16">16 Mo (limite courante de WhatsApp)</option>
               <option value="8">8 Mo</option>
               <option value="64">64 Mo</option>
               <option value="0">Pas de limite (qualité selon la résolution)</option>
@@ -85,8 +88,8 @@
         <p class="small muted" id="vid-status"></p>
         <div id="vid-result" class="result" hidden></div>
         <div class="row end" style="margin-top:.8rem">
-          <button class="btn danger" id="vid-stop" type="button" hidden>Arrêter</button>
-          <button class="btn wa" id="vid-share" type="button" hidden>Partager (WhatsApp…)</button>
+          <button class="btn danger" id="vid-stop" type="button" hidden><span data-icon="stop"></span>Arrêter</button>
+          <button class="btn" id="vid-share" type="button" hidden><span data-icon="share"></span>Partager</button>
           <button class="btn primary big" id="vid-go" type="button">Compresser la vidéo</button>
         </div>
         <p class="note">La compression se fait en temps réel : une vidéo d’une minute prend environ une minute. Gardez cette page ouverte et au premier plan pendant l’opération.</p>

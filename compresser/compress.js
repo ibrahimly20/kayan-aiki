@@ -1,5 +1,5 @@
 import {
-  mountHeader, setHeaderTool, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
+  mountHeader, setHeaderTool, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile, icon,
 } from '../shared/account.js';
 import { BRAND } from '../shared/config.js';
 import { pdfLevels, videoBitrate, evenSize } from './compress-core.js';
@@ -43,7 +43,7 @@ async function pickPdf(file) {
   $('#pdf-panel').hidden = false;
   $('#pdf-result').hidden = true;
   $('#pdf-share').hidden = true;
-  $('#pdf-info').innerHTML = `<b>${file.name}</b> · ${formatBytes(file.size)}`;
+  $('#pdf-info').innerHTML = `<b>${file.name}</b> <span class="muted">(${formatBytes(file.size)})</span>`;
 }
 $('#pdf-file').addEventListener('change', (e) => { pickPdf(e.target.files[0]); e.target.value = ''; });
 bindDrop($('#pdf-drop'), pickPdf);
@@ -126,7 +126,8 @@ $('#pdf-go').addEventListener('click', async () => {
     if (best.length >= pdfFile.size) {
       pdfOut = null;
       status.textContent = '';
-      res.innerHTML = `ℹ️ <span>Ce PDF est déjà très optimisé : la version compressée serait plus lourde (${formatBytes(best.length)}). Gardez l’original.</span>`;
+      res.classList.add('neutral');
+      res.innerHTML = `${icon('info')}<span>Ce PDF est déjà très optimisé : la version compressée serait plus lourde (${formatBytes(best.length)}). Gardez l’original.</span>`;
       return;
     }
     pdfOut = new File([best], `${baseName(pdfFile)}-compresse.pdf`, { type: 'application/pdf' });
@@ -134,7 +135,8 @@ $('#pdf-go').addEventListener('click', async () => {
     const gain = Math.round((1 - pdfOut.size / pdfFile.size) * 100);
     const miss = targetBytes && pdfOut.size > targetBytes
       ? `<br><span class="warn small">Objectif non atteint : essayez « noir et blanc » ou un objectif moins strict.</span>` : '';
-    res.innerHTML = `✅ <span><b>${formatBytes(pdfFile.size)} → ${formatBytes(pdfOut.size)}</b> (−${gain} %)<br><span class="small muted">${pdfOut.name} · téléchargé</span>${miss}</span>`;
+    res.classList.remove('neutral');
+    res.innerHTML = `${icon('checkCircle')}<span><b>${formatBytes(pdfOut.size)}</b> au lieu de ${formatBytes(pdfFile.size)}, soit ${gain} % de moins.<br><span class="small muted">${pdfOut.name} a été téléchargé.</span>${miss}</span>`;
     status.textContent = '';
     $('#pdf-share').hidden = !canShareFile(pdfOut);
   } catch (e) {
@@ -164,10 +166,10 @@ function pickVideo(file) {
   $('#vid-panel').hidden = false;
   $('#vid-result').hidden = true;
   $('#vid-share').hidden = true;
-  $('#vid-info').innerHTML = `<b>${file.name}</b> · ${formatBytes(file.size)}`;
+  $('#vid-info').innerHTML = `<b>${file.name}</b> <span class="muted">(${formatBytes(file.size)})</span>`;
   video.onloadedmetadata = () => {
     const d = video.duration;
-    $('#vid-info').innerHTML = `<b>${file.name}</b> · ${formatBytes(file.size)} · ${video.videoWidth}×${video.videoHeight} · ${Number.isFinite(d) ? `${Math.floor(d / 60)} min ${String(Math.round(d % 60)).padStart(2, '0')} s` : 'durée inconnue'}`;
+    $('#vid-info').innerHTML = `<b>${file.name}</b> <span class="muted">(${formatBytes(file.size)}, ${video.videoWidth} × ${video.videoHeight}, ${Number.isFinite(d) ? `${Math.floor(d / 60)} min ${String(Math.round(d % 60)).padStart(2, '0')} s` : 'durée inconnue'})</span>`;
   };
   video.onerror = () => toast('Cette vidéo ne peut pas être lue par votre navigateur.', true);
 }
@@ -271,7 +273,7 @@ $('#vid-go').addEventListener('click', async () => {
     const gain = Math.round((1 - vidOut.size / vidFile.size) * 100);
     const res = $('#vid-result');
     res.hidden = false;
-    res.innerHTML = `✅ <span><b>${formatBytes(vidFile.size)} → ${formatBytes(vidOut.size)}</b> ${gain > 0 ? `(−${gain} %)` : ''}<br><span class="small muted">${vidOut.name} · ${width}×${height} · téléchargé</span>
+    res.innerHTML = `${icon('checkCircle')}<span><b>${formatBytes(vidOut.size)}</b> au lieu de ${formatBytes(vidFile.size)}${gain > 0 ? `, soit ${gain} % de moins` : ''}.<br><span class="small muted">${vidOut.name} (${width} × ${height}) a été téléchargé.</span>
       ${ext === 'webm' ? '<br><span class="small warn">Format WebM : votre navigateur ne sait pas produire de MP4. Chrome récent ou Safari donnent du MP4.</span>' : ''}</span>`;
     status.textContent = '';
     $('#vid-share').hidden = !canShareFile(vidOut);

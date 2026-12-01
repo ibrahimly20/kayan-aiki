@@ -52,7 +52,7 @@ async function render() {
 
   const planOf = (u) => {
     if (u.suspended) return { key: 'annule', label: 'Suspendu' };
-    if (u.plan === 'pro' && (!u.plan_until || u.plan_until >= t)) return { key: 'paye', label: `Pro${u.plan_until ? ` → ${fmtDate(u.plan_until)}` : ''}` };
+    if (u.plan === 'pro' && (!u.plan_until || u.plan_until >= t)) return { key: 'paye', label: `Pro${u.plan_until ? ` jusqu’au ${fmtDate(u.plan_until)}` : ''}` };
     if (u.plan === 'pro') return { key: 'retard', label: `Pro expiré (${fmtDate(u.plan_until)})` };
     return { key: 'brouillon', label: 'Gratuit' };
   };
@@ -104,7 +104,7 @@ async function render() {
             <td>${p.months} mois</td>
             <td class="num">${fmt(p.paid_amount || p.amount)}</td>
             <td class="small">${esc(p.payment_method || '—')}${p.msisdn ? `<br>${esc(p.msisdn)}` : ''}</td>
-            <td>${badge(PAY_STATUS[p.status] || { key: 'brouillon', label: p.status })}${p.applied ? ' ✓' : ''}</td>
+            <td>${badge(PAY_STATUS[p.status] || { key: 'brouillon', label: p.status })}${p.applied ? ' (activé)' : ''}</td>
           </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucun paiement en ligne pour le moment.</p>'}
       <p class="note">Les paiements directs (Nita, Amana, MyNita, AmanaTa, iMoney Finance, Airtel Money) reçus sur WhatsApp s’activent à la main avec les boutons « +1 mois » ou « +12 mois » ci-dessus.</p>
     </section>
@@ -133,7 +133,7 @@ async function render() {
     });
     $('#ut').innerHTML = rows.length ? rows.map((u) => `
       <tr>
-        <td><b>${esc(u.company || '—')}</b><br><span class="small muted">${esc(u.email)}${u.phone ? ` · ${esc(u.phone)}` : ''}</span></td>
+        <td><b>${esc(u.company || '—')}</b><br><span class="small muted">${esc(u.email)}${u.phone ? `<br>${esc(u.phone)}` : ''}</span></td>
         <td>${fmtDate(u.created_at)}</td>
         <td>${u.last_sign_in_at ? fmtDate(u.last_sign_in_at) : '—'}</td>
         <td class="num">${u.docs_month} / ${u.docs_total}</td>

@@ -1,4 +1,4 @@
-import { mountHeader, getAccount, getSettings, getQuota, proModal, toast, esc, fmt, ROOT } from '../shared/account.js';
+import { mountHeader, getAccount, getSettings, getQuota, proModal, toast, esc, fmt, icon, ROOT } from '../shared/account.js';
 import { sb, isConfigured } from '../shared/supabase.js';
 import { BRAND } from '../shared/config.js';
 import { pollPayment } from '../shared/pay.js';
@@ -121,28 +121,35 @@ async function renderAccount() {
       <p>Abonnement : ${plan}</p>
       ${quotaLine}
       <div class="row">
-        <a class="btn primary" href="${ROOT}paiement/">${acc.pro ? 'Prolonger mon abonnement' : `Passer Pro · ${fmt(s.pro_monthly_price)} FCFA / mois`}</a>
-        <button class="btn" id="other-pay" type="button">Autres moyens de paiement</button>
+        <a class="btn primary" href="${ROOT}paiement/">${acc.pro ? 'Prolonger mon abonnement' : `Passer Pro, ${fmt(s.pro_monthly_price)} FCFA par mois`}</a>
+        <button class="btn" id="other-pay" type="button">Payer par transfert</button>
       </div>
     </div>
     <div id="pay-check"></div>
     ${payments?.length ? `<div class="card"><h2>Mes paiements en ligne</h2>
       <ul style="list-style:none;padding:0;margin:0">${payments.map((p) => `
         <li style="display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-top:1px solid var(--border)">
-          <span>${fmtDate(p.created_at)} · ${p.months} mois<br><span class="small muted">${esc(p.reference)}</span></span>
-          <span><b>${fmt(p.amount)} FCFA</b><br><span class="small ${p.applied ? 'good' : p.status === 'failed' ? 'warn' : 'muted'}">${p.applied ? 'Payé ✓' : { initiated: 'Non finalisé', pending: 'En cours', failed: 'Échoué', refunded: 'Remboursé', succeeded: 'Payé' }[p.status] || p.status}</span></span>
+          <span>${fmtDate(p.created_at)}, ${p.months} mois<br><span class="small muted">${esc(p.reference)}</span></span>
+          <span><b>${fmt(p.amount)} FCFA</b><br><span class="small ${p.applied ? 'good' : p.status === 'failed' ? 'warn' : 'muted'}">${p.applied ? 'Payé' : { initiated: 'Non finalisé', pending: 'En cours', failed: 'Échoué', refunded: 'Remboursé', succeeded: 'Payé' }[p.status] || p.status}</span></span>
         </li>`).join('')}</ul></div>` : ''}
     <div class="card">
-      <h2>Mes outils</h2>
-      <div class="row">
-        <a class="btn" href="${ROOT}facturo/">Facturo</a>
-        <a class="btn" href="${ROOT}scanner/">Scanner PDF</a>
-        <a class="btn" href="${ROOT}photo-identite/">Photo d’identité</a>
-        <a class="btn" href="${ROOT}compresser/">Compresser</a>
-        ${acc.is_admin ? `<a class="btn" href="${ROOT}admin/">Administration</a>` : ''}
-      </div>
+      <h2>Outils</h2>
+      <nav class="acc-tools">
+        <a href="${ROOT}scanner/">${icon('scan')}<span>Scanner de documents</span>${icon('chevronRight', 'go')}</a>
+        <a href="${ROOT}photo-identite/">${icon('idcard')}<span>Photo d’identité</span>${icon('chevronRight', 'go')}</a>
+        <a href="${ROOT}compresser/">${icon('compress')}<span>Compresser un PDF ou une vidéo</span>${icon('chevronRight', 'go')}</a>
+        <a href="${ROOT}facturo/">${icon('receipt')}<span>Facturo</span>${icon('chevronRight', 'go')}</a>
+      </nav>
     </div>
-    <button class="btn danger" id="logout" type="button">Se déconnecter</button>`;
+    ${acc.is_admin ? `
+    <div class="card acc-admin">
+      <div>
+        <h2>Espace administrateur</h2>
+        <p class="small muted" style="margin:0">Comptes, abonnements, paiements, statistiques et réglages de la plateforme.</p>
+      </div>
+      <a class="btn" href="${ROOT}admin/">Ouvrir l’administration</a>
+    </div>` : ''}
+    <button class="link small" id="logout" type="button" style="color:var(--muted)">Se déconnecter</button>`;
   $('#other-pay').addEventListener('click', () => proModal());
   $('#logout').addEventListener('click', async () => {
     await sb.auth.signOut();
@@ -160,7 +167,7 @@ async function checkReturn(ref) {
   const r = await pollPayment(ref, { every: 5000, tries: 24 });
   if (r?.applied) {
     sessionStorage.removeItem('ka-pay');
-    box.innerHTML = '<div class="card result">✅ <span><b>Paiement confirmé, votre abonnement Pro est actif.</b></span></div>';
+    box.innerHTML = `<div class="result" style="margin-bottom:1rem">${icon('checkCircle')}<span><b>Paiement confirmé. Votre abonnement Pro est actif.</b></span></div>`;
     history.replaceState(null, '', `${ROOT}compte/`);
     setTimeout(renderAccount, 1500);
   } else if (r?.status === 'failed') {

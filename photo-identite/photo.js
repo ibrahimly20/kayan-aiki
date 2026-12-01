@@ -31,7 +31,7 @@ for (const [key, p] of Object.entries(PRESETS)) sel.add(new Option(p.label, key)
 sel.addEventListener('change', () => { st.preset = PRESETS[sel.value]; updateNote(); layout(); });
 function updateNote() {
   const p = st.preset;
-  $('#preset-note').textContent = `${p.w} × ${p.h} mm · tête (menton → sommet du crâne) entre ${p.head[0]} et ${p.head[1]} mm. ${p.note || ''} Vérifiez toujours les exigences de l’administration concernée.`;
+  $('#preset-note').textContent = `${p.w} × ${p.h} mm. Hauteur de la tête, du menton au sommet du crâne : entre ${p.head[0]} et ${p.head[1]} mm. ${p.note || ''} Vérifiez toujours les exigences de l’administration concernée.`;
 }
 updateNote();
 
@@ -200,8 +200,8 @@ function render(ctx, W, H, k, withGuides) {
 function drawGuides(ctx, W, H) {
   const g = guideLines(st.preset, H);
   ctx.save();
-  ctx.strokeStyle = 'rgba(224,120,42,.95)';
-  ctx.fillStyle = 'rgba(224,120,42,.95)';
+  ctx.strokeStyle = 'rgba(29,59,139,.95)';
+  ctx.fillStyle = 'rgba(29,59,139,.95)';
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 5]);
   for (const [y, label] of [[g.top, 'sommet du crâne'], [g.chin, 'menton']]) {

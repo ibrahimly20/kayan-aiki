@@ -4,10 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mon compte — Kayan Aiki</title>
-  <meta name="theme-color" content="#0b6b53">
+  <meta name="theme-color" content="#1d3b8b">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .acc-tools { display: flex; flex-direction: column; margin: 0 -1.25rem -1.15rem; border-top: 1px solid var(--rule); }
+    .acc-tools a { display: grid; grid-template-columns: 22px 1fr 18px; gap: .8rem; align-items: center; padding: .85rem 1.25rem; color: var(--text); text-decoration: none; font-weight: 500; }
+    .acc-tools a + a { border-top: 1px solid var(--rule); }
+    .acc-tools a:hover { background: var(--ink-soft); }
+    .acc-tools .ic { color: var(--ink); width: 20px; height: 20px; }
+    .acc-tools .ic.go { color: var(--rule-strong); }
+    .acc-admin { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--bg); border-style: dashed; }
+    .acc-admin h2 { margin-bottom: .25rem; }
+  </style>
 </head>
 <body>
   <main class="wrap" style="max-width:560px">
