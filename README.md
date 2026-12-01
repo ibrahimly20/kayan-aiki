@@ -8,6 +8,7 @@ Portail d'outils simples, en français, pensés pour le Niger et l'Afrique franc
 | **Scanner PDF** : photos → document redressé, nettoyé, PDF multi-pages | `scanner/` | 100 % dans le navigateur |
 | **Photo d'identité** : formats officiels, fond blanc automatique, planche 10×15 | `photo-identite/` | 100 % dans le navigateur |
 | **Compresser** : PDF sous une taille cible, vidéo légère pour WhatsApp | `compresser/` | 100 % dans le navigateur |
+| **Studio** : affiches, flyers, cartes de visite, retouche photo (calques, texte, formes, filtres, suppression du fond, modèles, export PNG/JPG/PDF) | `studio/` | 100 % dans le navigateur, projets enregistrés sur l'appareil |
 
 Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration).
 
@@ -20,7 +21,7 @@ Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `pai
 
 | | Sans compte | Compte gratuit | Pro (1 000 FCFA par mois, 12 mois pour le prix de 10) |
 |---|---|---|---|
-| Scanner, photo, compression | 1 essai par outil et par jour | 3 utilisations par outil et par jour (réglable dans l'admin) | Illimité |
+| Scanner, photo, compression, Studio (comptés à l'export) | 1 essai par outil et par jour | 3 utilisations par outil et par jour (réglable dans l'admin) | Illimité |
 | Scanner | PDF de 5 pages maximum | PDF de 5 pages maximum | Illimité |
 | Compression | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | Illimité |
 | Facturo | — | 10 documents par mois (réglable dans l'admin) | Illimité |
@@ -98,6 +99,7 @@ facturo/                application de facturation
 scanner/                scanner (imaging.js = traitement d'image pur, testable)
 photo-identite/         photo d'identité (photo-core.js = calculs purs)
 compresser/             compression PDF et vidéo (compress-core.js = calculs purs)
+studio/                 éditeur de visuels et de photos (engine.js = calques et rendu, templates.js = modèles, store.js = projets locaux)
 compte/  paiement/  admin/
 supabase/schema.sql     tables, RLS, quotas, abonnements, paiements, fonctions d'admin
 supabase/functions/ipay vérification des paiements iMoney (Edge Function Deno)

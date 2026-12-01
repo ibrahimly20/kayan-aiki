@@ -357,17 +357,20 @@ begin
   limit 200;
 end $$;
 
--- ---------- Quota des outils (scanner, photo, PDF, vidéo) --------------
+-- ---------- Quota des outils (scanner, photo, PDF, vidéo, studio) --------------
 -- Compté côté serveur, par compte et par jour (heure du Niger).
 -- Aucun accès direct à la table : uniquement via les fonctions ci-dessous.
 
 create table if not exists public.tool_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
-  tool text not null check (tool in ('scanner','photo','pdf','video')),
+  tool text not null check (tool in ('scanner','photo','pdf','video','studio')),
   day date not null,
   count int not null default 0,
   primary key (user_id, tool, day)
 );
+-- Mise à jour pour une base existante : autorise le nouvel outil « studio »
+alter table public.tool_usage drop constraint if exists tool_usage_tool_check;
+alter table public.tool_usage add constraint tool_usage_tool_check check (tool in ('scanner','photo','pdf','video','studio'));
 create index if not exists tool_usage_day_idx on public.tool_usage(day, tool);
 
 create or replace function public.local_today()
@@ -386,7 +389,7 @@ declare
   v_count int;
 begin
   if v_uid is null then raise exception 'Connexion requise'; end if;
-  if p_tool not in ('scanner','photo','pdf','video') then raise exception 'Outil inconnu'; end if;
+  if p_tool not in ('scanner','photo','pdf','video','studio') then raise exception 'Outil inconnu'; end if;
 
   select * into a from accounts where user_id = v_uid;
   if coalesce(a.suspended, false) then
@@ -430,7 +433,7 @@ begin
     'limit', v_limit,
     'remaining', (
       select json_object_agg(t, greatest(v_limit - coalesce(u.count, 0), 0))
-      from unnest(array['scanner','photo','pdf','video']) t
+      from unnest(array['scanner','photo','pdf','video','studio']) t
       left join tool_usage u on u.user_id = auth.uid() and u.tool = t and u.day = local_today()
     )
   );
@@ -449,7 +452,7 @@ begin
     coalesce(sum(u.count) filter (where u.day > local_today() - 7), 0),
     coalesce(sum(u.count) filter (where u.day > local_today() - 30), 0),
     count(distinct u.user_id) filter (where u.day > local_today() - 30)
-  from unnest(array['scanner','photo','pdf','video']) t
+  from unnest(array['scanner','photo','pdf','video','studio']) t
   left join tool_usage u on u.tool = t
   group by t
   order by t;

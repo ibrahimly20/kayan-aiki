@@ -70,6 +70,13 @@
     .tool-name { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: .5rem; }
     .tool-desc { color: var(--muted); font-size: 1.04rem; line-height: 1.55; flex: 1; }
     .tool-go { display: inline-flex; align-items: center; gap: .35rem; margin-top: 1.5rem; color: var(--ink); font-weight: 700; }
+    .tools li.wide { grid-column: 1 / -1; }
+    .tool.feature { flex-direction: row; gap: 2rem; align-items: center; background: linear-gradient(160deg, #f4f7ff, #e3ebff); border-color: #c9d8ff; }
+    .tool.feature .tool-ic { margin: 0; width: 88px; height: 88px; border-radius: 24px; flex: none; }
+    .tool.feature .tool-ic .ic { width: 44px; height: 44px; }
+    .tool.feature .tool-name { font-size: 1.9rem; }
+    .tool.feature .tool-desc { flex: none; max-width: 46em; }
+    .tool-txt { display: flex; flex-direction: column; align-items: flex-start; }
     .tool-badge { align-self: flex-start; font-size: .78rem; font-weight: 700; color: var(--ink); background: var(--ink-soft); padding: .2rem .65rem; border-radius: 99px; margin-bottom: .9rem; }
 
     .steps-wrap { background: var(--bg); }
@@ -111,6 +118,7 @@
       .f1 { left: 0; } .f2 { right: 0; }
     }
     @media (max-width: 640px) { .float { display: none; } .stage { height: 500px; } }
+    @media (max-width: 640px) { .tool.feature { flex-direction: column; align-items: flex-start; gap: 1.2rem; } }
     @media (max-width: 420px) { .phone { width: 262px; } .f1 { top: 80px; } .tool { padding: 1.5rem; } }
   </style>
 </head>
@@ -119,7 +127,7 @@
     <div class="c">
       <div>
         <h1>Vos papiers, photos et factures, réglés en quelques minutes.</h1>
-        <p class="sub">Scannez un document, préparez une photo d’identité, allégez un fichier trop lourd ou envoyez une facture en FCFA. Directement depuis votre téléphone, en français.</p>
+        <p class="sub">Scannez un document, préparez une photo d’identité, créez une affiche, allégez un fichier trop lourd ou envoyez une facture en FCFA. Directement depuis votre téléphone, en français.</p>
         <div class="hero-cta">
           <a class="btn light" href="#outils">Essayer gratuitement</a>
           <a class="btn ghost" href="#pro">Découvrir Pro</a>
@@ -146,7 +154,7 @@
             <div><span data-icon="scan"></span>Scanner</div>
             <div><span data-icon="idcard"></span>Photo d’identité</div>
             <div><span data-icon="compress"></span>Compresser</div>
-            <div><span data-icon="receipt"></span>Devis</div>
+            <div><span data-icon="studio"></span>Studio</div>
           </div>
         </div></div>
         <div class="float f1"><span class="ico" data-icon="scan"></span><div><b>Scan terminé</b><small>3 pages, PDF de 1,2 Mo</small></div></div>
@@ -158,10 +166,19 @@
   <section class="s" id="outils">
     <div class="c">
       <div class="s-head">
-        <h2>Quatre outils pour les démarches de tous les jours.</h2>
+        <h2>Cinq outils pour les démarches et la création de tous les jours.</h2>
         <p>Chaque outil fait une chose, et la fait bien. Un seul compte pour tous.</p>
       </div>
       <ul class="tools">
+        <li class="wide"><a class="tool feature" href="studio/">
+          <span class="tool-ic" data-icon="studio"></span>
+          <span class="tool-txt">
+            <span class="tool-badge">Nouveau</span>
+            <span class="tool-name">Studio</span>
+            <span class="tool-desc">Créez affiches, flyers, cartes de visite et publications à partir de modèles, ou retouchez vos photos : calques, texte, formes, filtres et suppression du fond.</span>
+            <span class="tool-go">Ouvrir le Studio <span data-icon="chevronRight"></span></span>
+          </span>
+        </a></li>
         <li><a class="tool" href="scanner/">
           <span class="tool-ic" data-icon="scan"></span>
           <span class="tool-name">Scanner de documents</span>
@@ -228,7 +245,7 @@
   <section class="s" style="padding-top:0">
     <div class="c">
       <ul class="facts">
-        <li><span class="ico" data-icon="lock"></span><b>Vos fichiers restent chez vous</b><span class="t">Le scanner, la photo et la compression travaillent dans votre téléphone. Rien n’est envoyé sur Internet.</span></li>
+        <li><span class="ico" data-icon="lock"></span><b>Vos fichiers restent chez vous</b><span class="t">Le scanner, la photo, le Studio et la compression travaillent dans votre téléphone. Rien n’est envoyé sur Internet.</span></li>
         <li><span class="ico" data-icon="signal"></span><b>Économe en données</b><span class="t">Aucun envoi de fichiers lourds. Le site s’installe sur l’écran d’accueil comme une application.</span></li>
         <li><span class="ico" data-icon="pin"></span><b>Adapté au Niger</b><span class="t">Montants en FCFA et en lettres, WhatsApp, mobile money, formats de photos demandés par les administrations.</span></li>
       </ul>

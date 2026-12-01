@@ -63,3 +63,15 @@
 - [ ] Tests automatisés dans GitHub Actions (tests SQL et des modules `*-core.js` / `imaging.js`)
 - [ ] Copie locale des bibliothèques CDN, pour ne pas dépendre de jsDelivr
 - [ ] Traduction en haoussa et zarma des textes principaux
+
+## Studio (éditeur de visuels et de photos)
+
+Livré : modèles, texte (10 polices), formes, icônes, crayon, images, calques, rotation, alignement avec repères magnétiques, filtres et réglages d'image, recadrage, suppression du fond (portraits), historique, projets enregistrés sur l'appareil, export PNG, JPG et PDF.
+
+- [ ] Tester sur téléphone : gestes tactiles, taille des poignées, mémoire avec de grandes photos
+- [ ] Sélection multiple et groupes de calques
+- [ ] Gomme et pinceau sur les photos (calques bitmap)
+- [ ] Rognage libre (poignées de découpe) en plus du recadrage dans le cadre
+- [ ] Synchronisation des projets sur le compte (Pro)
+- [ ] Davantage de modèles (Tabaski, mariage, boutique, école) et de polices
+- [ ] Code QR, tableaux, dégradés sur les textes

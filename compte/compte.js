@@ -105,7 +105,7 @@ async function renderAccount() {
   const s = await getSettings();
   const q = acc.pro ? null : await getQuota(true);
   const quotaLine = q?.remaining
-    ? `<p class="small muted">Aujourd’hui : scanner ${q.remaining.scanner}, photo ${q.remaining.photo}, PDF ${q.remaining.pdf}, vidéo ${q.remaining.video} utilisation(s) gratuite(s) restante(s) sur ${q.limit}.</p>`
+    ? `<p class="small muted">Aujourd’hui : scanner ${q.remaining.scanner}, photo ${q.remaining.photo}, PDF ${q.remaining.pdf}, vidéo ${q.remaining.video}, Studio ${q.remaining.studio} utilisation(s) gratuite(s) restante(s) sur ${q.limit}.</p>`
     : '';
   const { data: payments } = await sb.from('pro_payments').select('reference,months,amount,status,applied,created_at').order('created_at', { ascending: false }).limit(5);
   const plan = acc.suspended
@@ -138,6 +138,7 @@ async function renderAccount() {
         <a href="${ROOT}scanner/">${icon('scan')}<span>Scanner de documents</span>${icon('chevronRight', 'go')}</a>
         <a href="${ROOT}photo-identite/">${icon('idcard')}<span>Photo d’identité</span>${icon('chevronRight', 'go')}</a>
         <a href="${ROOT}compresser/">${icon('compress')}<span>Compresser un PDF ou une vidéo</span>${icon('chevronRight', 'go')}</a>
+        <a href="${ROOT}studio/">${icon('studio')}<span>Studio</span>${icon('chevronRight', 'go')}</a>
         <a href="${ROOT}facturo/">${icon('receipt')}<span>Facturo</span>${icon('chevronRight', 'go')}</a>
       </nav>
     </div>

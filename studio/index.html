@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Studio : créer des visuels et retoucher des photos — Kayan Aiki</title>
+  <meta name="description" content="Créez affiches, flyers, cartes de visite et publications, ou retouchez vos photos : calques, texte, formes, filtres, suppression du fond. Dans votre navigateur, sans envoi de fichiers.">
+  <meta name="theme-color" content="#1a56ff">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body class="studio">
+  <div class="st-bar no-print">
+    <button class="btn sm" id="b-new"><span data-icon="plus"></span><span class="lbl">Nouveau</span></button>
+    <button class="btn sm" id="b-projects"><span data-icon="folder"></span><span class="lbl">Projets</span></button>
+    <span class="st-sep"></span>
+    <button class="btn sm icon-only" id="b-undo" title="Annuler" aria-label="Annuler"><span data-icon="undo"></span></button>
+    <button class="btn sm icon-only" id="b-redo" title="Rétablir" aria-label="Rétablir"><span data-icon="redo"></span></button>
+    <span class="st-sep"></span>
+    <button class="btn sm icon-only" id="z-out" aria-label="Zoom arrière"><span data-icon="minus"></span></button>
+    <button class="btn sm st-zoom" id="z-fit" title="Ajuster à l’écran">100 %</button>
+    <button class="btn sm icon-only" id="z-in" aria-label="Zoom avant"><span data-icon="plus"></span></button>
+    <input class="st-name" id="p-name" value="Sans titre" aria-label="Nom du projet" maxlength="60">
+    <button class="btn primary sm" id="b-export"><span data-icon="download"></span>Exporter</button>
+  </div>
+
+  <div class="st-main">
+    <nav class="st-rail no-print" aria-label="Outils">
+      <button data-tool="select" class="on" title="Sélectionner"><span data-icon="cursor"></span><i>Choisir</i></button>
+      <button data-tool="text" title="Texte"><span data-icon="type"></span><i>Texte</i></button>
+      <button data-tool="shape" title="Formes"><span data-icon="square"></span><i>Formes</i></button>
+      <button data-tool="pencil" title="Crayon"><span data-icon="brush"></span><i>Crayon</i></button>
+      <button data-tool="image" title="Ajouter une image"><span data-icon="image"></span><i>Image</i></button>
+      <button data-tool="icons" title="Icônes"><span data-icon="star"></span><i>Icônes</i></button>
+      <button data-tool="templates" title="Modèles"><span data-icon="studio"></span><i>Modèles</i></button>
+    </nav>
+
+    <div class="st-stage" id="stage">
+      <div class="st-paper" id="paper"><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
+      <div class="st-hint" id="hint" hidden></div>
+    </div>
+
+    <aside class="st-panel no-print">
+      <div class="st-tabs" role="tablist">
+        <button class="on" data-tab="props" role="tab">Réglages</button>
+        <button data-tab="layers" role="tab">Calques</button>
+        <button data-tab="page" role="tab">Page</button>
+      </div>
+      <div class="st-body" id="panel"></div>
+    </aside>
+  </div>
+
+  <input type="file" id="f-image" accept="image/*" multiple hidden>
+  <input type="file" id="f-replace" accept="image/*" hidden>
+
+  <script type="module" src="studio.js"></script>
+</body>
+</html>

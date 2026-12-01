@@ -45,7 +45,7 @@ async function render() {
     sb.rpc('admin_pro_payments').then(must),
     sb.rpc('admin_tool_stats').then(must),
   ]);
-  const TOOL_LABEL = { scanner: 'Scanner PDF', photo: 'Photo d’identité', pdf: 'Compression PDF', video: 'Compression vidéo' };
+  const TOOL_LABEL = { scanner: 'Scanner PDF', photo: 'Photo d’identité', pdf: 'Compression PDF', video: 'Compression vidéo', studio: 'Studio' };
   const t = today();
   const month = t.slice(0, 7);
   const paidMonth = payments.filter((p) => p.applied && String(p.created_at).startsWith(month)).reduce((s, p) => s + Number(p.paid_amount || p.amount), 0);
