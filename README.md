@@ -18,15 +18,15 @@ Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `pai
 
 ## Modèle gratuit / Pro
 
-| | Gratuit | Pro (2 000 FCFA / mois par défaut, 12 mois = 10 payés) |
-|---|---|---|
-| Scanner, photo, compression | 3 traitements par outil et par jour | Illimité |
-| Scanner | PDF de 5 pages maximum | Illimité |
-| Compression | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | Illimité |
-| Facturo | 10 documents par mois (réglable dans l'admin) | Illimité |
+| | Sans compte | Compte gratuit | Pro (2 000 FCFA / mois par défaut, 12 mois = 10 payés) |
+|---|---|---|---|
+| Scanner, photo, compression | 1 essai par outil et par jour | 3 utilisations par outil et par jour (réglable dans l'admin) | Illimité |
+| Scanner | PDF de 5 pages maximum | PDF de 5 pages maximum | Illimité |
+| Compression | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | PDF ≤ 20 Mo, vidéo ≤ 100 Mo | Illimité |
+| Facturo | — | 10 documents par mois (réglable dans l'admin) | Illimité |
 
 L'abonnement Pro est **commun à tous les outils** (table `accounts`).
-Les limites de Facturo sont vérifiées **côté serveur** (trigger Postgres). Celles des outils hors ligne sont vérifiées dans le navigateur (voir `docs/reste-a-faire.md`).
+Les limites des comptes sont **comptées par le serveur** : fonction `use_tool` et table `tool_usage` pour les outils, trigger Postgres pour Facturo. Vider le navigateur ne les remet pas à zéro. Seul l'essai sans compte est compté sur l'appareil.
 
 ## Installation
 

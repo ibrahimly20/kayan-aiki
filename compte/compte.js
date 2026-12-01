@@ -1,4 +1,4 @@
-import { mountHeader, getAccount, getSettings, proModal, toast, esc, fmt, ROOT } from '../shared/account.js';
+import { mountHeader, getAccount, getSettings, getQuota, proModal, toast, esc, fmt, ROOT } from '../shared/account.js';
 import { sb, isConfigured } from '../shared/supabase.js';
 import { BRAND } from '../shared/config.js';
 import { pollPayment } from '../shared/pay.js';
@@ -103,6 +103,10 @@ async function renderAccount() {
   const acc = await getAccount(true);
   if (!acc.user) return renderLogin();
   const s = await getSettings();
+  const q = acc.pro ? null : await getQuota(true);
+  const quotaLine = q?.remaining
+    ? `<p class="small muted">Aujourd’hui : scanner ${q.remaining.scanner}, photo ${q.remaining.photo}, PDF ${q.remaining.pdf}, vidéo ${q.remaining.video} utilisation(s) gratuite(s) restante(s) sur ${q.limit}.</p>`
+    : '';
   const { data: payments } = await sb.from('pro_payments').select('reference,months,amount,status,applied,created_at').order('created_at', { ascending: false }).limit(5);
   const plan = acc.suspended
     ? '<span class="warn">Compte suspendu : contactez le support.</span>'
@@ -115,6 +119,7 @@ async function renderAccount() {
     <div class="card">
       <p style="margin-top:0">${esc(acc.user.email)}</p>
       <p>Abonnement : ${plan}</p>
+      ${quotaLine}
       <div class="row">
         <a class="btn primary" href="${ROOT}paiement/">${acc.pro ? 'Prolonger mon abonnement' : `Passer Pro · ${fmt(s.pro_monthly_price)} FCFA / mois`}</a>
         <button class="btn" id="other-pay" type="button">Autres moyens de paiement</button>

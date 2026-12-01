@@ -9,6 +9,7 @@
 - [x] Photo d'identité : cadrage, repères, export 300 ppp, planche 10×15 (testé dans Chrome)
 - [x] Calculs de compression PDF et vidéo (tests unitaires)
 - [x] Facturo intégré au portail, administration commune
+- [x] Quota des outils compté côté serveur (testé sur PostgreSQL et dans Chrome)
 
 ## 1. Mise en service (bloquant)
 - [ ] Créer le projet Supabase, exécuter `supabase/schema.sql`, renseigner `shared/config.js`
@@ -36,9 +37,10 @@
 - [ ] Reçu PDF de l'abonnement Pro
 - [ ] Bouton admin « Revérifier » sur un paiement en ligne
 
-### Quotas des outils hors ligne
-- [ ] Les limites gratuites du scanner, de la photo et de la compression sont stockées dans le navigateur (`localStorage`) : elles se contournent en vidant les données du site. Pour les rendre strictes, il faudrait compter les usages côté serveur (table `tool_usage` + fonction), ce qui impose une connexion Internet.
-- [ ] Statistiques d'usage des outils dans l'admin (aujourd'hui seules les données Facturo sont visibles)
+### Quotas des outils
+- [x] Limites comptées côté serveur pour les comptes (`use_tool`, `tool_usage`), essai local de 1 par jour sans compte
+- [x] Statistiques d'usage des outils dans l'admin
+- [ ] Limite connue : les fichiers étant traités dans le téléphone, un développeur qui modifie le code de la page peut contourner la limite. C'est acceptable à ce niveau de prix.
 
 ### Facturo
 - [ ] Logo de l'entreprise (Supabase Storage)

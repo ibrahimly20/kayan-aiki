@@ -1,5 +1,5 @@
 import {
-  mountHeader, getAccount, checkQuota, recordUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
+  mountHeader, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
 } from '../shared/account.js';
 import { BRAND } from '../shared/config.js';
 import { defaultCorners, fullCorners, detectDocument, warpPerspective, applyFilter, rotate90 } from './imaging.js';
@@ -265,7 +265,7 @@ async function exportPdf() {
     proModal(`La version gratuite crée des PDF de ${FREE_PAGES} pages maximum. Ce document en compte ${pages.length}.`);
     return;
   }
-  if (!(await checkQuota(TOOL))) return;
+  if (!(await consumeUse(TOOL))) return;
 
   const btn = $('#export');
   btn.disabled = true;
@@ -295,7 +295,6 @@ async function exportPdf() {
     }
     const bytes = await pdf.save();
     lastFile = new File([bytes], `${name}.pdf`, { type: 'application/pdf' });
-    recordUse(TOOL);
     downloadBlob(lastFile, lastFile.name);
     const res = $('#result');
     res.hidden = false;

@@ -26,5 +26,8 @@ export const PAY_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/ipay`;
 // Prix affiché si les réglages en ligne ne sont pas accessibles
 export const DEFAULT_PRO_PRICE = 2000;
 
-// Utilisations gratuites par outil et par jour (outils PDF, photo, vidéo)
-export const FREE_DAILY_USES = 3;
+// Essais par outil et par jour SANS compte (comptés sur l'appareil).
+// Avec un compte gratuit, la limite est comptée par le serveur et se règle dans l'administration.
+export const ANON_DAILY_TRIALS = 1;
+// Limite par défaut affichée si le serveur est injoignable
+export const DEFAULT_FREE_DAILY_USES = 3;

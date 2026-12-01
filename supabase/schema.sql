@@ -23,6 +23,9 @@ create table if not exists public.app_settings (
   support_whatsapp text default '22799735615'
 );
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
+-- Utilisations gratuites par jour et par outil pour un compte connecté (scanner, photo, PDF, vidéo)
+alter table public.app_settings add column if not exists free_daily_tool_uses int not null default 3
+  check (free_daily_tool_uses >= 0);
 
 -- Abonnement de chaque utilisateur, commun à tous les outils du portail.
 -- Seul un administrateur peut le modifier (via admin_set_account).
@@ -354,12 +357,111 @@ begin
   limit 200;
 end $$;
 
+-- ---------- Quota des outils (scanner, photo, PDF, vidéo) --------------
+-- Compté côté serveur, par compte et par jour (heure du Niger).
+-- Aucun accès direct à la table : uniquement via les fonctions ci-dessous.
+
+create table if not exists public.tool_usage (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tool text not null check (tool in ('scanner','photo','pdf','video')),
+  day date not null,
+  count int not null default 0,
+  primary key (user_id, tool, day)
+);
+create index if not exists tool_usage_day_idx on public.tool_usage(day, tool);
+
+create or replace function public.local_today()
+returns date language sql stable as $$
+  select (now() at time zone 'Africa/Niamey')::date;
+$$;
+
+-- Consomme une utilisation. Atomique : impossible de dépasser la limite même avec des clics simultanés.
+create or replace function public.use_tool(p_tool text)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  a accounts;
+  v_pro boolean;
+  v_limit int;
+  v_count int;
+begin
+  if v_uid is null then raise exception 'Connexion requise'; end if;
+  if p_tool not in ('scanner','photo','pdf','video') then raise exception 'Outil inconnu'; end if;
+
+  select * into a from accounts where user_id = v_uid;
+  if coalesce(a.suspended, false) then
+    return json_build_object('ok', false, 'reason', 'suspendu');
+  end if;
+  v_pro := coalesce(a.plan = 'pro' and (a.plan_until is null or a.plan_until >= current_date), false);
+  select free_daily_tool_uses into v_limit from app_settings where id = 1;
+  v_limit := coalesce(v_limit, 3);
+
+  if v_pro then
+    insert into tool_usage (user_id, tool, day, count) values (v_uid, p_tool, local_today(), 1)
+    on conflict (user_id, tool, day) do update set count = tool_usage.count + 1;
+    return json_build_object('ok', true, 'pro', true);
+  end if;
+
+  insert into tool_usage (user_id, tool, day, count) values (v_uid, p_tool, local_today(), 1)
+  on conflict (user_id, tool, day) do update set count = tool_usage.count + 1
+    where tool_usage.count < v_limit
+  returning count into v_count;
+
+  if v_count is null or v_limit = 0 then
+    return json_build_object('ok', false, 'reason', 'limite', 'limit', v_limit, 'remaining', 0);
+  end if;
+  return json_build_object('ok', true, 'pro', false, 'limit', v_limit, 'remaining', greatest(v_limit - v_count, 0));
+end $$;
+
+-- Utilisations restantes aujourd'hui pour chaque outil (affichage)
+create or replace function public.tool_quota()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  v_limit int;
+  v_pro boolean;
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  select coalesce(a.plan = 'pro' and (a.plan_until is null or a.plan_until >= current_date) and not a.suspended, false)
+    into v_pro from accounts a where a.user_id = auth.uid();
+  select free_daily_tool_uses into v_limit from app_settings where id = 1;
+  v_limit := coalesce(v_limit, 3);
+  return json_build_object(
+    'pro', coalesce(v_pro, false),
+    'limit', v_limit,
+    'remaining', (
+      select json_object_agg(t, greatest(v_limit - coalesce(u.count, 0), 0))
+      from unnest(array['scanner','photo','pdf','video']) t
+      left join tool_usage u on u.user_id = auth.uid() and u.tool = t and u.day = local_today()
+    )
+  );
+end $$;
+
+-- Statistiques d'usage des outils pour l'administration
+create or replace function public.admin_tool_stats()
+returns table (tool text, today bigint, days7 bigint, days30 bigint, users30 bigint)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return query
+  select t,
+    coalesce(sum(u.count) filter (where u.day = local_today()), 0),
+    coalesce(sum(u.count) filter (where u.day > local_today() - 7), 0),
+    coalesce(sum(u.count) filter (where u.day > local_today() - 30), 0),
+    count(distinct u.user_id) filter (where u.day > local_today() - 30)
+  from unnest(array['scanner','photo','pdf','video']) t
+  left join tool_usage u on u.tool = t
+  group by t
+  order by t;
+end $$;
+
 -- ---------- Sécurité : Row Level Security -------------------------------
 
 alter table public.admins         enable row level security;
 alter table public.app_settings   enable row level security;
 alter table public.accounts       enable row level security;
 alter table public.pro_payments   enable row level security;
+alter table public.tool_usage     enable row level security;  -- aucune politique : accès via fonctions uniquement
 alter table public.companies      enable row level security;
 alter table public.clients        enable row level security;
 alter table public.documents      enable row level security;
@@ -445,6 +547,12 @@ revoke all on function public.apply_pro_payment(text, text, numeric, text, text,
 grant execute on function public.apply_pro_payment(text, text, numeric, text, text, text) to service_role;
 revoke all on function public.admin_pro_payments() from public, anon;
 grant execute on function public.admin_pro_payments() to authenticated;
+revoke all on function public.use_tool(text) from public, anon;
+revoke all on function public.tool_quota() from public, anon;
+revoke all on function public.admin_tool_stats() from public, anon;
+grant execute on function public.use_tool(text) to authenticated;
+grant execute on function public.tool_quota() to authenticated;
+grant execute on function public.admin_tool_stats() to authenticated;
 grant execute on function public.my_account() to authenticated;
 grant execute on function public.admin_stats() to authenticated;
 grant execute on function public.admin_users() to authenticated;
@@ -456,3 +564,6 @@ grant execute on function public.admin_set_account(uuid, text, date, boolean) to
 --    insert into public.admins (user_id)
 --    select id from auth.users where email = 'vous@exemple.com'
 --    on conflict do nothing;
+
+-- Recharge la liste des fonctions de l'API (évite l'erreur PGRST202 après une mise à jour)
+notify pgrst, 'reload schema';

@@ -1,4 +1,4 @@
-import { mountHeader, checkQuota, recordUse, toast, downloadBlob, canShareFile, shareFile } from '../shared/account.js';
+import { mountHeader, consumeUse, toast, downloadBlob, canShareFile, shareFile } from '../shared/account.js';
 import { PRESETS, mmToPx, sheetLayout, setJpegDpi, guideLines } from './photo-core.js';
 
 const TOOL = 'photo';
@@ -285,8 +285,7 @@ function renderPhoto() {
 
 async function charge() {
   if (st.charged) return true;
-  if (!(await checkQuota(TOOL))) return false;
-  recordUse(TOOL);
+  if (!(await consumeUse(TOOL))) return false;
   st.charged = true;
   return true;
 }

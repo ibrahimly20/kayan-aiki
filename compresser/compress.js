@@ -1,5 +1,5 @@
 import {
-  mountHeader, getAccount, checkQuota, recordUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
+  mountHeader, setHeaderTool, getAccount, consumeUse, proModal, toast, downloadBlob, formatBytes, canShareFile, shareFile,
 } from '../shared/account.js';
 import { BRAND } from '../shared/config.js';
 import { pdfLevels, videoBitrate, evenSize } from './compress-core.js';
@@ -19,7 +19,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   $('#tab-pdf').hidden = b.dataset.tab !== 'pdf';
   $('#tab-video').hidden = b.dataset.tab !== 'video';
-  document.querySelector('.ka-account').dataset.tool = b.dataset.tab;
+  setHeaderTool(b.dataset.tab);
 }));
 
 function bindDrop(zone, onFile) {
@@ -96,7 +96,7 @@ $('#pdf-go').addEventListener('click', async () => {
   if (!acc.pro && pdfFile.size > FREE_PDF_MB * MB) {
     return proModal(`La version gratuite accepte les PDF jusqu’à ${FREE_PDF_MB} Mo. Ce fichier fait ${formatBytes(pdfFile.size)}.`);
   }
-  if (!(await checkQuota('pdf'))) return;
+  if (!(await consumeUse('pdf'))) return;
 
   const btn = $('#pdf-go'), status = $('#pdf-status'), prog = $('#pdf-progress');
   btn.disabled = true;
@@ -129,7 +129,6 @@ $('#pdf-go').addEventListener('click', async () => {
       res.innerHTML = `ℹ️ <span>Ce PDF est déjà très optimisé : la version compressée serait plus lourde (${formatBytes(best.length)}). Gardez l’original.</span>`;
       return;
     }
-    recordUse('pdf');
     pdfOut = new File([best], `${baseName(pdfFile)}-compresse.pdf`, { type: 'application/pdf' });
     downloadBlob(pdfOut, pdfOut.name);
     const gain = Math.round((1 - pdfOut.size / pdfFile.size) * 100);
@@ -199,7 +198,7 @@ $('#vid-go').addEventListener('click', async () => {
     ac.close();
     return proModal(`La version gratuite accepte les vidéos jusqu’à ${FREE_VIDEO_MB} Mo. Celle-ci fait ${formatBytes(vidFile.size)}.`);
   }
-  if (!(await checkQuota('video'))) { ac.close(); return; }
+  if (!(await consumeUse('video'))) { ac.close(); return; }
   // Lecteur caché dédié à cette compression (un élément ne peut être branché qu'une fois sur l'audio)
   const v = document.createElement('video');
   v.playsInline = true;
@@ -268,7 +267,6 @@ $('#vid-go').addEventListener('click', async () => {
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(chunks, { type });
     vidOut = new File([blob], `${baseName(vidFile)}-compresse.${ext}`, { type });
-    recordUse('video');
     downloadBlob(vidOut, vidOut.name);
     const gain = Math.round((1 - vidOut.size / vidFile.size) * 100);
     const res = $('#vid-result');

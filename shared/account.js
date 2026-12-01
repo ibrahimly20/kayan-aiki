@@ -1,7 +1,7 @@
 // Compte, abonnement Pro, quotas gratuits et éléments d'interface communs aux outils.
 import {
   SUPABASE_URL, SUPABASE_ANON_KEY,
-  BRAND, SUPPORT_WHATSAPP, SUPPORT_WHATSAPP_DISPLAY, FREE_DAILY_USES, DEFAULT_PRO_PRICE, DIRECT_PAYMENT_METHODS,
+  BRAND, SUPPORT_WHATSAPP, SUPPORT_WHATSAPP_DISPLAY, ANON_DAILY_TRIALS, DEFAULT_FREE_DAILY_USES, DEFAULT_PRO_PRICE, DIRECT_PAYMENT_METHODS,
 } from './config.js';
 
 export const ROOT = new URL('../', import.meta.url).href;
@@ -41,7 +41,7 @@ export function getSettings() {
       if (!isConfigured) return fallback;
       try {
         const sb = await db();
-        const { data, error } = await sb.from('app_settings').select('pro_monthly_price,payment_instructions,support_whatsapp,free_monthly_docs').eq('id', 1).maybeSingle();
+        const { data, error } = await sb.from('app_settings').select('pro_monthly_price,payment_instructions,support_whatsapp,free_monthly_docs,free_daily_tool_uses').eq('id', 1).maybeSingle();
         return error || !data ? fallback : { ...fallback, ...data, support_whatsapp: data.support_whatsapp || SUPPORT_WHATSAPP };
       } catch {
         return fallback;
@@ -51,26 +51,121 @@ export function getSettings() {
   return settingsPromise;
 }
 
-// ---------- Quota gratuit (par appareil, par jour) ----------
-const dayKey = (tool) => `ka-usage-${tool}-${new Date().toISOString().slice(0, 10)}`;
-function readUses(tool) {
-  try { return Number(localStorage.getItem(dayKey(tool))) || 0; } catch { return 0; }
+// ---------- Quotas ----------
+// Sans compte : ANON_DAILY_TRIALS essai(s) par outil et par jour, comptés sur l'appareil.
+// Avec compte : limite comptée par le serveur (fonction use_tool), impossible à remettre à zéro.
+// Pro : illimité.
+const TOOL_NAMES = { scanner: 'le scanner', photo: 'la photo d’identité', pdf: 'la compression PDF', video: 'la compression vidéo' };
+const localDay = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10); // heure du Niger
+const dayKey = (tool, scope) => `ka-${scope}-${tool}-${localDay()}`;
+function readLocal(tool, scope) {
+  try { return Number(localStorage.getItem(dayKey(tool, scope))) || 0; } catch { return 0; }
 }
-export function usesLeft(tool) {
-  return Math.max(0, FREE_DAILY_USES - readUses(tool));
+function bumpLocal(tool, scope) {
+  try { localStorage.setItem(dayKey(tool, scope), String(readLocal(tool, scope) + 1)); } catch { /* stockage indisponible */ }
 }
-export function recordUse(tool) {
-  try { localStorage.setItem(dayKey(tool), String(readUses(tool) + 1)); } catch { /* stockage indisponible */ }
-  refreshChip();
+
+let quotaPromise = null;
+/** Utilisations restantes aujourd'hui : { pro, limit, remaining: { scanner, photo, pdf, video } } */
+export function getQuota(force = false) {
+  if (quotaPromise && !force) return quotaPromise;
+  quotaPromise = (async () => {
+    const acc = await getAccount();
+    if (acc.pro) return { pro: true };
+    if (!acc.user) {
+      const remaining = {};
+      for (const t of Object.keys(TOOL_NAMES)) remaining[t] = Math.max(0, ANON_DAILY_TRIALS - readLocal(t, 'trial'));
+      return { pro: false, anonymous: true, limit: ANON_DAILY_TRIALS, remaining };
+    }
+    try {
+      const sb = await db();
+      const { data, error } = await sb.rpc('tool_quota');
+      if (error) throw error;
+      return { ...data, pro: !!data.pro };
+    } catch {
+      const remaining = {};
+      for (const t of Object.keys(TOOL_NAMES)) remaining[t] = Math.max(0, DEFAULT_FREE_DAILY_USES - readLocal(t, 'offline'));
+      return { pro: false, offline: true, limit: DEFAULT_FREE_DAILY_USES, remaining };
+    }
+  })();
+  return quotaPromise;
 }
-/** Vérifie qu'une utilisation est permise ; sinon affiche l'offre Pro et renvoie false. */
-export async function checkQuota(tool) {
+
+/**
+ * Consomme une utilisation de l'outil, juste avant de produire le résultat.
+ * Renvoie true si autorisé ; sinon affiche la bonne fenêtre (compte ou Pro) et renvoie false.
+ */
+export async function consumeUse(tool) {
   const acc = await getAccount();
-  if (acc.pro) return true;
-  if (usesLeft(tool) > 0) return true;
-  proModal(`Vous avez utilisé vos ${FREE_DAILY_USES} traitements gratuits du jour pour cet outil.`);
-  return false;
+  const name = TOOL_NAMES[tool] || 'cet outil';
+  if (acc.suspended) {
+    proModal('Votre compte est suspendu. Contactez le support sur WhatsApp.');
+    return false;
+  }
+
+  // Sans compte : un essai local, puis invitation à créer un compte gratuit
+  if (!acc.user) {
+    if (readLocal(tool, 'trial') >= ANON_DAILY_TRIALS) {
+      accountModal(`Vous avez utilisé votre essai gratuit du jour pour ${name}.`);
+      return false;
+    }
+    bumpLocal(tool, 'trial');
+    quotaPromise = null;
+    refreshChip();
+    return true;
+  }
+
+  // Avec compte : décision du serveur
+  try {
+    const sb = await db();
+    const { data, error } = await sb.rpc('use_tool', { p_tool: tool });
+    if (error) throw error;
+    quotaPromise = null;
+    refreshChip();
+    if (data.ok) return true;
+    if (data.reason === 'suspendu') proModal('Votre compte est suspendu. Contactez le support sur WhatsApp.');
+    else proModal(`Vous avez utilisé vos ${data.limit} utilisations gratuites du jour pour ${name}. Revenez demain ou passez Pro.`);
+    return false;
+  } catch (e) {
+    // Hors connexion : les outils fonctionnent quand même, avec un compteur local de secours
+    console.warn('Quota serveur indisponible', e);
+    if (acc.pro) return true;
+    if (readLocal(tool, 'offline') >= DEFAULT_FREE_DAILY_USES) {
+      proModal(`Vous avez atteint la limite gratuite du jour pour ${name}.`);
+      return false;
+    }
+    bumpLocal(tool, 'offline');
+    quotaPromise = null;
+    refreshChip();
+    return true;
+  }
 }
+
+/** Fenêtre : créer un compte gratuit (pour les visiteurs sans compte). */
+export async function accountModal(reason = '') {
+  const s = await getSettings();
+  document.querySelector('.ka-modal')?.remove();
+  const next = encodeURIComponent(location.href);
+  const el = document.createElement('div');
+  el.className = 'ka-modal';
+  el.innerHTML = `
+    <div class="ka-modal-box" role="dialog" aria-modal="true" aria-labelledby="ka-acc-title">
+      <button class="ka-close" aria-label="Fermer">×</button>
+      <h2 id="ka-acc-title">Continuez gratuitement</h2>
+      ${reason ? `<p class="ka-reason">${esc(reason)}</p>` : ''}
+      <p>Créez un compte gratuit pour obtenir <b>${s.free_daily_tool_uses ?? DEFAULT_FREE_DAILY_USES} utilisations par jour</b> de chaque outil. Cela prend 30 secondes.</p>
+      <a class="btn primary block" href="${ROOT}compte/?next=${next}">Créer un compte gratuit</a>
+      <p class="ka-small center" style="margin:.7rem 0 .3rem">Déjà inscrit ? <a href="${ROOT}compte/?next=${next}">Se connecter</a></p>
+      <p class="ka-small center">Besoin de plus ? <button class="link ka-go-pro" type="button">Découvrir Pro (illimité)</button></p>
+    </div>`;
+  const close = () => el.remove();
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('.ka-go-pro')) { close(); proModal(); return; }
+    if (e.target === el || e.target.closest('.ka-close')) close();
+  });
+  document.body.append(el);
+}
+
 /** Bloque une fonction réservée au Pro. Renvoie true si autorisé. */
 export async function requirePro(reason) {
   const acc = await getAccount();
@@ -131,12 +226,26 @@ async function refreshChip(toolKey) {
   const tool = toolKey || chipEl.dataset.tool;
   if (acc.pro) {
     chipEl.innerHTML = `<a class="ka-chip pro" href="${ROOT}compte/">PRO ✓</a>`;
-  } else {
-    const left = tool ? `<span class="ka-left">${usesLeft(tool)} gratuit${usesLeft(tool) > 1 ? 's' : ''} aujourd’hui</span>` : '';
-    chipEl.innerHTML = `${left}<button class="ka-chip go-pro" type="button">Passer Pro</button>
-      ${acc.user ? `<a class="ka-chip" href="${ROOT}compte/">Mon compte</a>` : `<a class="ka-chip" href="${ROOT}compte/?next=${encodeURIComponent(location.href)}">Se connecter</a>`}`;
-    chipEl.querySelector('.go-pro').addEventListener('click', () => proModal());
+    return;
   }
+  let left = '';
+  if (tool) {
+    const q = await getQuota();
+    const n = q.remaining?.[tool];
+    if (n != null) {
+      const word = q.anonymous ? `essai${n > 1 ? 's' : ''} gratuit${n > 1 ? 's' : ''}` : `gratuit${n > 1 ? 's' : ''}`;
+      left = `<span class="ka-left">${n} ${word} aujourd’hui</span>`;
+    }
+  }
+  chipEl.innerHTML = `${left}<button class="ka-chip go-pro" type="button">Passer Pro</button>
+    ${acc.user ? `<a class="ka-chip" href="${ROOT}compte/">Mon compte</a>` : `<a class="ka-chip" href="${ROOT}compte/?next=${encodeURIComponent(location.href)}">Se connecter</a>`}`;
+  chipEl.querySelector('.go-pro').addEventListener('click', () => proModal());
+}
+/** Change l'outil affiché dans le compteur (ex. onglets PDF / vidéo). */
+export function setHeaderTool(tool) {
+  if (!chipEl) return;
+  chipEl.dataset.tool = tool;
+  refreshChip(tool);
 }
 
 export function mountHeader({ title = '', tool = '' } = {}) {

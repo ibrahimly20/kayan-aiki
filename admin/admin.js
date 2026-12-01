@@ -1,6 +1,7 @@
 import { mountHeader, getAccount, toast, whatsappLink, ROOT } from '../shared/account.js';
 import { sb, isConfigured } from '../shared/supabase.js';
 import { esc, fmt, money, fmtDate, today, addDays } from '../facturo/render.js';
+import { ANON_DAILY_TRIALS } from '../shared/config.js';
 
 mountHeader({ title: 'Administration' });
 
@@ -37,12 +38,14 @@ async function main() {
 }
 
 async function render() {
-  const [stats, users, settings, payments] = await Promise.all([
+  const [stats, users, settings, payments, toolStats] = await Promise.all([
     sb.rpc('admin_stats').then(must),
     sb.rpc('admin_users').then(must),
     sb.from('app_settings').select('*').eq('id', 1).single().then(must),
     sb.rpc('admin_pro_payments').then(must),
+    sb.rpc('admin_tool_stats').then(must),
   ]);
+  const TOOL_LABEL = { scanner: 'Scanner PDF', photo: 'Photo d’identité', pdf: 'Compression PDF', video: 'Compression vidéo' };
   const t = today();
   const month = t.slice(0, 7);
   const paidMonth = payments.filter((p) => p.applied && String(p.created_at).startsWith(month)).reduce((s, p) => s + Number(p.paid_amount || p.amount), 0);
@@ -80,6 +83,16 @@ async function render() {
     </section>
 
     <section class="card">
+      <h2>Utilisation des outils (comptes connectés)</h2>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Outil</th><th class="num">Aujourd’hui</th><th class="num">7 jours</th><th class="num">30 jours</th><th class="num">Utilisateurs (30 j)</th></tr></thead>
+        <tbody>${toolStats.map((r) => `
+          <tr><td>${TOOL_LABEL[r.tool] || esc(r.tool)}</td><td class="num">${r.today}</td><td class="num">${r.days7}</td><td class="num">${r.days30}</td><td class="num">${r.users30}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="note">Les essais sans compte (1 par outil et par jour) ne sont pas comptés ici, car ils restent sur l’appareil du visiteur.</p>
+    </section>
+
+    <section class="card">
       <h2>Paiements en ligne (iMoney)</h2>
       ${payments.length ? `<div class="table-wrap"><table class="data">
         <thead><tr><th>Date</th><th>Compte</th><th>Référence</th><th>Durée</th><th class="num">Montant</th><th>Moyen</th><th>Statut</th></tr></thead>
@@ -100,13 +113,14 @@ async function render() {
       <h2>Réglages de la plateforme</h2>
       <form id="af" class="grid2">
         <label>Documents Facturo gratuits par mois<input type="number" name="free_monthly_docs" min="0" value="${settings.free_monthly_docs}"></label>
+        <label>Utilisations gratuites par outil et par jour (compte gratuit)<input type="number" name="free_daily_tool_uses" min="0" value="${settings.free_daily_tool_uses ?? 3}"></label>
         <label>Prix Pro mensuel (FCFA)<input type="number" name="pro_monthly_price" min="0" step="1" value="${settings.pro_monthly_price}"></label>
         <label class="span2">Instructions de paiement (affichées aux utilisateurs)
           <textarea name="payment_instructions" rows="3">${esc(settings.payment_instructions || '')}</textarea></label>
         <label>WhatsApp du support<input name="support_whatsapp" type="tel" value="${esc(settings.support_whatsapp || '')}" placeholder="22799735615"></label>
         <div class="row end span2"><button class="btn primary">Enregistrer les réglages</button></div>
       </form>
-      <p class="note">Les limites quotidiennes des outils (scanner, photo, compression) se règlent dans <code>shared/config.js</code> (FREE_DAILY_USES).</p>
+      <p class="note">Sans compte, chaque visiteur a ${ANON_DAILY_TRIALS} essai par outil et par jour (réglable dans <code>shared/config.js</code>, ANON_DAILY_TRIALS).</p>
     </section>`;
 
   const draw = () => {
@@ -165,6 +179,7 @@ async function render() {
     const v = Object.fromEntries(new FormData(af));
     must(await sb.from('app_settings').update({
       free_monthly_docs: Number(v.free_monthly_docs) || 0,
+      free_daily_tool_uses: Math.max(0, Number(v.free_daily_tool_uses) || 0),
       pro_monthly_price: Math.round(Number(v.pro_monthly_price) || 0),
       payment_instructions: v.payment_instructions.trim() || null,
       support_whatsapp: v.support_whatsapp.replace(/\D/g, '') || null,
