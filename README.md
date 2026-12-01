@@ -37,8 +37,8 @@ Les limites des comptes sont **comptées par le serveur** : fonction `use_tool` 
 2. **SQL Editor → New query** : collez `supabase/schema.sql`, puis **Run**. Le script peut être relancé sans risque.
 3. **Project Settings → API** : copiez la *Project URL* et la clé *anon public* dans `shared/config.js`.
 4. **Authentication → URL Configuration** :
-   - *Site URL* : `https://kayan-aiki.ibrahimly.com/`
-   - *Redirect URLs* : la même adresse, plus `https://kayan-aiki.ibrahimly.com/compte/`
+   - *Site URL* : `https://kayan-aiki.itnetwork-solutions.com/`
+   - *Redirect URLs* : la même adresse, plus `https://kayan-aiki.itnetwork-solutions.com/compte/`
 
 Ne mettez **jamais** la clé `service_role` ni la clé secrète iMoney dans ce dépôt.
 
@@ -67,9 +67,9 @@ Puis, dans le tableau de bord iMoney → **Développeurs → Webhooks → Ajoute
 ### 3. GitHub Pages et sous-domaine
 1. **Settings → Pages → Build and deployment** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
 2. Chez le gestionnaire DNS de `ibrahimly.com`, ajoutez un enregistrement **CNAME** : nom `kayan-aiki`, valeur `ibrahimly20.github.io`.
-3. **Settings → Pages → Custom domain** : `kayan-aiki.ibrahimly.com` (déjà déclaré par le fichier `CNAME` du dépôt), puis cochez **Enforce HTTPS** dès que possible.
+3. **Settings → Pages → Custom domain** : `kayan-aiki.itnetwork-solutions.com` (déjà déclaré par le fichier `CNAME` du dépôt), puis cochez **Enforce HTTPS** dès que possible.
 
-Le site sera en ligne sur `https://kayan-aiki.ibrahimly.com/`.
+Le site sera en ligne sur `https://kayan-aiki.itnetwork-solutions.com/`.
 
 ### 4. Devenir administrateur
 Créez votre compte depuis `compte/`, puis exécutez dans le SQL Editor :

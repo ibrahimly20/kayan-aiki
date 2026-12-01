@@ -23,14 +23,15 @@ const cctx = cv.getContext('2d'), octx = ov.getContext('2d');
 
 // ---------- État ----------
 const S = {
-  doc: E.newDoc(1080, 1080), assets: {}, sel: null, ids: [], tool: 'select', zoom: 1, tab: 'props',
+  doc: E.newDoc(1080, 1080), assets: {}, sel: null, ids: [], selection: null, selMode: 'rect', wandContig: true, tool: 'select', zoom: 1, tab: 'props',
   hist: [], hi: -1, pid: null, name: 'Sans titre', crop: false, shapeKind: 'rect',
-  pencil: { color: '#111827', width: 10 }, guides: [], cs: 1, drag: null, focusText: false, saved: new Set(),
+  pencil: { color: '#111827', width: 10 }, alignRel: 'page', paint: { color: '#1a56ff', useGrad: false, tol: 32 },
+  gradTool: E.newGrad('#1a56ff', '#06164d'), brush: { hide: true, size: 80, hard: 0.5, flow: 1 }, maskPaint: false, guides: [], cs: 1, drag: null, focusText: false, saved: new Set(),
 };
 const byId = (id) => S.doc.layers.find((l) => l.id === id) || null;
 const layer = () => (S.ids.length === 1 ? byId(S.ids[0]) : null);
 const sels = () => S.ids.map(byId).filter(Boolean);
-function setSel(ids) { S.ids = [...new Set(ids)].filter((id) => byId(id)); S.sel = S.ids.length === 1 ? S.ids[0] : null; S.crop = false; }
+function setSel(ids) { const before = S.sel; S.ids = [...new Set(ids)].filter((id) => byId(id)); S.sel = S.ids.length === 1 ? S.ids[0] : null; S.crop = false; if (S.sel !== before) S.maskPaint = false; }
 /** Ajoute à la liste les autres calques des groupes touchés. */
 function expandGroups(ids) {
   const g = new Set(ids.map(byId).filter((l) => l && l.group).map((l) => l.group));
@@ -123,6 +124,23 @@ function drawOverlay() {
       }
     }
   }
+  if (S.selection) {
+    octx.imageSmoothingEnabled = true; octx.drawImage(S.selection.tint, 0, 0, S.doc.w, S.doc.h);
+  }
+  { const d = S.drag;
+    if (d && d.type === 'sel') {
+      octx.strokeStyle = '#1a56ff'; octx.fillStyle = 'rgba(26,86,255,.15)'; octx.lineWidth = 1.5 * u; octx.setLineDash([6 * u, 4 * u]); octx.beginPath();
+      const x = Math.min(d.start.x, d.end.x), y = Math.min(d.start.y, d.end.y), w = Math.abs(d.end.x - d.start.x), h = Math.abs(d.end.y - d.start.y);
+      if (S.selMode === 'lasso') { d.pts.forEach((q, i) => (i ? octx.lineTo(q.x, q.y) : octx.moveTo(q.x, q.y))); octx.closePath(); }
+      else if (S.selMode === 'ellipse') octx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); else octx.rect(x, y, w, h);
+      octx.fill(); octx.stroke(); octx.setLineDash([]);
+    }
+    if (d && d.type === 'grad') {
+      octx.strokeStyle = '#ff8a1f'; octx.fillStyle = '#fff'; octx.lineWidth = 2 * u; octx.beginPath(); octx.moveTo(d.start.x, d.start.y); octx.lineTo(d.end.x, d.end.y); octx.stroke();
+      for (const q of [d.start, d.end]) { octx.beginPath(); octx.arc(q.x, q.y, 6 * u, 0, Math.PI * 2); octx.fill(); octx.stroke(); }
+    }
+    if (S.maskPaint && S.hover && !d) { octx.strokeStyle = '#ff8a1f'; octx.lineWidth = 1.5 * u; octx.beginPath(); octx.arc(S.hover.x, S.hover.y, S.brush.size / 2, 0, Math.PI * 2); octx.stroke(); }
+  }
   if (S.drag && S.drag.type === 'band' && S.drag.box) {
     const r = S.drag.box; octx.fillStyle = 'rgba(26,86,255,.12)'; octx.fillRect(r.x, r.y, r.w, r.h);
     octx.strokeStyle = '#1a56ff'; octx.lineWidth = 1 * u; octx.strokeRect(r.x, r.y, r.w, r.h);
@@ -206,16 +224,50 @@ function reorderTo(id, targetId, after) {
   a.splice(a.indexOf(L), 1); a.splice(a.indexOf(T) + (after ? 1 : 0), 0, L);
   commit(); renderPanel(); invalidate();
 }
+/** Blocs qui se déplacent ensemble : un groupe = un bloc, un calque seul = un bloc. */
+function unitsOf(ls) {
+  const m = new Map(), out = [];
+  for (const L of ls) {
+    if (L.group) { if (!m.has(L.group)) { const u = { layers: [] }; m.set(L.group, u); out.push(u); } m.get(L.group).layers.push(L); } else out.push({ layers: [L] });
+  }
+  return out.map((u) => ({ ...u, box: unionBox(u.layers) }));
+}
+/** Cadre du calque « parent » : le calque juste en dessous qui contient le bloc. */
+function parentBoxOf(u) {
+  const arr = S.doc.layers, low = Math.min(...u.layers.map((l) => arr.indexOf(l))), cx = u.box.x + u.box.w / 2, cy = u.box.y + u.box.h / 2;
+  for (let i = low - 1; i >= 0; i--) {
+    const T = arr[i]; if (T.hidden || S.ids.includes(T.id)) continue;
+    const b = E.aabb(T); if (cx >= b.x0 && cx <= b.x1 && cy >= b.y0 && cy <= b.y1) return { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
+  }
+  return null;
+}
 function alignLayer(how) {
-  const ls = sels(); if (!ls.length) return;
-  const b = unionBox(ls), cx = b.x + b.w / 2, cy = b.y + b.h / 2; let dx = 0, dy = 0;
-  if (how === 'l') dx = -b.x;
-  if (how === 'c') dx = S.doc.w / 2 - cx;
-  if (how === 'r') dx = S.doc.w - (b.x + b.w);
-  if (how === 't') dy = -b.y;
-  if (how === 'm') dy = S.doc.h / 2 - cy;
-  if (how === 'b') dy = S.doc.h - (b.y + b.h);
-  ls.forEach((L) => { if (!L.locked) { L.x += dx; L.y += dy; } });
+  const ls = sels().filter((l) => !l.locked); if (!ls.length) return;
+  const units = unitsOf(ls), U = unionBox(ls), page = { x: 0, y: 0, w: S.doc.w, h: S.doc.h };
+  for (const u of units) {
+    let ref = page;
+    if (S.alignRel === 'selection' && units.length > 1) ref = U;
+    else if (S.alignRel === 'parent') ref = parentBoxOf(u) || page;
+    else if (S.alignRel === 'group' && u.layers.length > 1) ref = u.box;
+    const b = u.box; let dx = 0, dy = 0;
+    if (how === 'l') dx = ref.x - b.x;
+    if (how === 'c') dx = ref.x + ref.w / 2 - (b.x + b.w / 2);
+    if (how === 'r') dx = ref.x + ref.w - (b.x + b.w);
+    if (how === 't') dy = ref.y - b.y;
+    if (how === 'm') dy = ref.y + ref.h / 2 - (b.y + b.h / 2);
+    if (how === 'b') dy = ref.y + ref.h - (b.y + b.h);
+    u.layers.forEach((L) => { L.x += dx; L.y += dy; });
+  }
+  commit(); invalidate();
+}
+function distribute(axis) {
+  const units = unitsOf(sels().filter((l) => !l.locked)); if (units.length < 3) return;
+  const h = axis === 'h', key = h ? 'x' : 'y', size = h ? 'w' : 'h';
+  units.sort((a, b) => a.box[key] - b.box[key]);
+  const first = units[0].box, last = units[units.length - 1].box;
+  const span = last[key] + last[size] - first[key], total = units.reduce((a, u) => a + u.box[size], 0), gap = (span - total) / (units.length - 1);
+  let pos = first[key];
+  for (const u of units) { const d = pos - u.box[key]; u.layers.forEach((L) => { L[key] += d; }); pos += u.box[size] + gap; }
   commit(); invalidate();
 }
 function groupSel(on) {
@@ -223,6 +275,158 @@ function groupSel(on) {
   const g = E.newId();
   ls.forEach((L) => { if (on) L.group = g; else delete L.group; });
   commit(); renderPanel(); invalidate();
+}
+
+// ---------- Masques de calque ----------
+let maskN = 0;
+const newAssetId = (p = 'm') => `${p}${Date.now().toString(36)}${maskN++}`;
+function putAsset(canvas, mime = 'image/png', prefix = 'm') {
+  const id = newAssetId(prefix); S.assets[id] = { canvas, w: canvas.width, h: canvas.height, mime }; return id;
+}
+function newMaskCanvas(L) {
+  const k = 1024 / Math.max(L.w, L.h), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(L.w * k)); c.height = Math.max(8, Math.round(L.h * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c;
+}
+const cloneCanvas = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
+function ensureMask(L) { // renvoie une copie modifiable du masque (ou un nouveau masque opaque)
+  const c = L.mask && S.assets[L.mask] ? cloneCanvas(S.assets[L.mask].canvas) : newMaskCanvas(L);
+  L.mask = putAsset(c); return c;
+}
+function maskAdd() { const L = layer(); if (!L) return; ensureMask(L); S.maskPaint = true; commit(); renderPanel(); invalidate(); }
+function maskInvert() { const L = layer(); if (!L || !L.mask) return; const c = ensureMask(L), x = c.getContext('2d'); x.globalCompositeOperation = 'xor'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); commit(); invalidate(); }
+function maskDel() { const L = layer(); if (!L) return; delete L.mask; S.maskPaint = false; commit(); renderPanel(); invalidate(); }
+function stamp(x, y, r, hide, ctx) {
+  const b = S.brush, g = ctx.createRadialGradient(x, y, r * b.hard, x, y, r), col = hide ? '0,0,0' : '255,255,255';
+  g.addColorStop(0, `rgba(${col},${b.flow})`); g.addColorStop(1, `rgba(${col},0)`);
+  ctx.globalCompositeOperation = hide ? 'destination-out' : 'source-over'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+function maskStroke(d, pt) {
+  const L = byId(d.id); if (!L) return;
+  const c = S.assets[L.mask].canvas, x = c.getContext('2d'), sx = c.width / L.w, sy = c.height / L.h, r = S.brush.size / 2 * sx;
+  const p = E.toLocal(L, pt), q = { x: (p.x + L.w / 2) * sx, y: (p.y + L.h / 2) * sy };
+  const last = d.last || q, dist = Math.hypot(q.x - last.x, q.y - last.y), step = Math.max(1, r * 0.25), n = Math.max(1, Math.ceil(dist / step));
+  for (let i = 1; i <= n; i++) stamp(last.x + (q.x - last.x) * i / n, last.y + (q.y - last.y) * i / n, r, S.brush.hide, x);
+  d.last = q;
+}
+/** Applique la sélection au masque du calque : hide = cache l'intérieur, keep = cache l'extérieur. */
+function maskFromSelection(how) {
+  const L = layer(); if (!L || !S.selection) return toast('Sélectionnez un calque et une zone.', true);
+  const c = ensureMask(L), x = c.getContext('2d'), sel = S.selection;
+  x.save(); x.scale(c.width / L.w, c.height / L.h); x.translate(L.w / 2, L.h / 2); x.rotate(-E.toRad(L.rot)); x.translate(-(L.x + L.w / 2), -(L.y + L.h / 2));
+  if (how === 'hide') { x.globalCompositeOperation = 'destination-out'; x.drawImage(sel.c, 0, 0, S.doc.w, S.doc.h); }
+  else { // garder l'intérieur : on efface tout ce qui est hors de la sélection
+    const t = document.createElement('canvas'); t.width = sel.c.width; t.height = sel.c.height; const tx = t.getContext('2d');
+    tx.fillStyle = '#fff'; tx.fillRect(0, 0, t.width, t.height); tx.globalCompositeOperation = 'destination-out'; tx.drawImage(sel.c, 0, 0);
+    x.globalCompositeOperation = 'destination-out'; x.drawImage(t, 0, 0, S.doc.w, S.doc.h);
+  }
+  x.restore(); commit(); renderPanel(); invalidate();
+}
+
+// ---------- Sélection (rectangle, ellipse, lasso, baguette magique) ----------
+const selScale = () => Math.min(1, 1200 / Math.max(S.doc.w, S.doc.h));
+function blankSel() { const k = selScale(), c = document.createElement('canvas'); c.width = Math.round(S.doc.w * k); c.height = Math.round(S.doc.h * k); return c; }
+function tintSel() {
+  if (!S.selection) return;
+  const t = cloneCanvas(S.selection.c), x = t.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(26,86,255,.38)'; x.fillRect(0, 0, t.width, t.height); S.selection.tint = t;
+}
+function combineSel(shapeCanvas, op) {
+  if (!S.selection || op === 'replace') S.selection = { c: shapeCanvas };
+  else {
+    const x = S.selection.c.getContext('2d'); x.globalCompositeOperation = op === 'add' ? 'source-over' : 'destination-out'; x.drawImage(shapeCanvas, 0, 0);
+    x.globalCompositeOperation = 'source-over';
+  }
+  S.selection.c.getContext('2d', { willReadFrequently: true });
+  tintSel(); renderPanel(); invalidate();
+}
+function shapeSel(draw) { const c = blankSel(), x = c.getContext('2d'), k = c.width / S.doc.w; x.scale(k, k); x.fillStyle = '#fff'; draw(x); return c; }
+const selOp = (e) => (e.shiftKey ? 'add' : e.altKey ? 'sub' : 'replace');
+function clearSel() { S.selection = null; renderPanel(); invalidate(); }
+function invertSel() {
+  if (!S.selection) return; const c = blankSel(), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-out'; x.drawImage(S.selection.c, 0, 0); S.selection = { c }; tintSel(); renderPanel(); invalidate();
+}
+function featherSel(px) {
+  if (!S.selection || px <= 0) return; const src = S.selection.c, f = 1 + px * 0.5, t = document.createElement('canvas');
+  t.width = Math.max(1, Math.round(src.width / f)); t.height = Math.max(1, Math.round(src.height / f));
+  t.getContext('2d').drawImage(src, 0, 0, t.width, t.height);
+  const o = blankSel(), ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(t, 0, 0, o.width, o.height); S.selection = { c: o }; tintSel(); invalidate();
+}
+function compositeCanvas() {
+  const c = blankSel(), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  E.renderDoc(x, S.doc, { px: c.width / S.doc.w, assets: S.assets, onAsset: () => {} }); return c;
+}
+/** Zone de couleur proche autour d'un point (baguette magique). */
+function wandMask(pt, tol, contiguous) {
+  const comp = compositeCanvas(), W = comp.width, H = comp.height, k = W / S.doc.w;
+  const sx = clamp(Math.round(pt.x * k), 0, W - 1), sy = clamp(Math.round(pt.y * k), 0, H - 1);
+  const img = comp.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H), d = img.data, o = (sy * W + sx) * 4;
+  const r0 = d[o], g0 = d[o + 1], b0 = d[o + 2], T = tol * 3, match = (i) => Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) <= T;
+  const out = new Uint8ClampedArray(W * H * 4), seen = new Uint8Array(W * H);
+  const mark = (p) => { out[p * 4] = out[p * 4 + 1] = out[p * 4 + 2] = 255; out[p * 4 + 3] = 255; };
+  if (!contiguous) { for (let p = 0; p < W * H; p++) if (match(p * 4)) mark(p); }
+  else {
+    const stack = [sy * W + sx]; seen[stack[0]] = 1;
+    while (stack.length) {
+      const p = stack.pop(); if (!match(p * 4)) continue; mark(p);
+      const x = p % W, y = (p / W) | 0;
+      if (x > 0 && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+      if (x < W - 1 && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+      if (y > 0 && !seen[p - W]) { seen[p - W] = 1; stack.push(p - W); }
+      if (y < H - 1 && !seen[p + W]) { seen[p + W] = 1; stack.push(p + W); }
+    }
+  }
+  const c = blankSel(); c.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0); return c;
+}
+/** Ajoute au document un calque image couvrant la page, fait à partir d'un canevas à l'échelle de la sélection. */
+function addCanvasLayer(canvas) {
+  const W = canvas.width, H = canvas.height, k = W / S.doc.w, d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return toast('La zone est vide.', true);
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1; c.getContext('2d').drawImage(canvas, -x0, -y0);
+  addLayer(E.makeLayer('image', { src: putAsset(c), x: x0 / k, y: y0 / k, w: c.width / k, h: c.height / k }));
+}
+function fillSelection(useGrad, dragLine) {
+  if (!S.selection) return toast('Faites d’abord une sélection.', true);
+  const c = cloneCanvas(S.selection.c), x = c.getContext('2d'), k = c.width / S.doc.w; x.globalCompositeOperation = 'source-in';
+  if (useGrad) {
+    x.save(); x.scale(k, k); const g = S.gradTool;
+    if (dragLine) {
+      const [a, b] = dragLine;
+      const gr = g.type === 'radial' ? x.createRadialGradient(a.x, a.y, 0, a.x, a.y, Math.max(1, Math.hypot(b.x - a.x, b.y - a.y))) : x.createLinearGradient(a.x, a.y, b.x, b.y);
+      [...g.stops].sort((p, q) => p.p - q.p).forEach((st) => gr.addColorStop(clamp(st.p, 0, 1), E.rgba(st.c, st.a ?? 1))); x.fillStyle = gr;
+    } else { x.translate(S.doc.w / 2, S.doc.h / 2); x.fillStyle = E.makeGradient(x, g, S.doc.w, S.doc.h); x.translate(-S.doc.w / 2, -S.doc.h / 2); }
+    x.fillRect(0, 0, S.doc.w, S.doc.h); x.restore();
+  } else { x.fillStyle = S.paint.color; x.fillRect(0, 0, c.width, c.height); }
+  addCanvasLayer(c);
+}
+function copySelectionToLayer(cut) {
+  if (!S.selection) return toast('Faites d’abord une sélection.', true);
+  const target = layer(), c = compositeCanvas(), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.drawImage(S.selection.c, 0, 0);
+  if (cut && target) maskFromSelection('hide');
+  addCanvasLayer(c);
+}
+function selectionPanel() {
+  const modes = [['rect', 'marquee', 'Rectangle'], ['ellipse', 'circle', 'Ellipse'], ['lasso', 'lasso', 'Lasso'], ['wand', 'wand', 'Baguette']];
+  const has = !!S.selection, L = layer();
+  return `${sectionTitle('Outil de sélection')}
+    <div class="st-grid c4">${modes.map(([m, i, t]) => `<button class="st-btn ${S.selMode === m ? 'on' : ''}" data-act="selmode" data-v="${m}" style="flex-direction:column;gap:.2rem">${icon(i)}<span style="font-size:.7rem">${t}</span></button>`).join('')}</div>
+    ${S.selMode === 'wand' ? `${slider('Tolérance', 'tol', 0, 120, 1, S.paint.tol, { pt: true })}<label class="inline"><input type="checkbox" data-act="wandcontig" ${S.wandContig ? 'checked' : ''}>Zones voisines seulement</label>` : ''}
+    <p class="small muted" style="margin:.6rem 0">Maj : ajouter à la sélection. Alt : retirer de la sélection.</p>
+    ${has ? `${sectionTitle('Sélection')}
+    <div class="st-grid c2"><button class="st-btn" data-act="selinv">Inverser</button><button class="st-btn" data-act="selclear">Désélectionner</button></div>
+    ${slider('Adoucir', 'feather', 0, 40, 1, 0, { pt: true })}
+    ${sectionTitle('Appliquer')}
+    <div class="st-grid c2">
+      <button class="st-btn" data-act="selhide" ${L ? '' : 'disabled'}>Masquer l’intérieur</button>
+      <button class="st-btn" data-act="selkeep" ${L ? '' : 'disabled'}>Garder l’intérieur</button>
+      <button class="st-btn" data-act="selfill">Remplir de couleur</button>
+      <button class="st-btn" data-act="selgrad">Remplir en dégradé</button>
+      <button class="st-btn" data-act="selcopy">Copier en calque</button>
+      <button class="st-btn" data-act="selcut" ${L ? '' : 'disabled'}>Couper en calque</button>
+    </div>
+    <div style="margin-top:.8rem">${swatches('pt', S.paint.color, { data: 'pt' })}</div>
+    ${!L ? '<p class="small muted" style="margin-top:.6rem">Pour masquer une partie d’une photo, sélectionnez d’abord son calque dans la liste ou sur la page, puis revenez ici.</p>' : ''}` : '<p class="st-empty">Dessinez une zone sur la page : elle apparaît en bleu.</p>'}`;
 }
 
 // ---------- Images ----------
@@ -310,18 +514,65 @@ const swatches = (key, cur, { none = false, data = 'k' } = {}) => `
   </div>`;
 const slider = (label, key, min, max, step, val, o = {}) => {
   const sc = o.scale || 1, shown = Math.round(val * sc * 100) / 100;
-  return `<label class="st-slider"><span>${label}</span><input type="range" data-${o.adj ? 'adj' : 'k'}="${key}" data-sc="${sc}" min="${min}" max="${max}" step="${step}" value="${shown}"><output>${shown}</output></label>`;
+  return `<label class="st-slider"><span>${label}</span><input type="range" data-${o.pt ? 'pt' : o.adj ? 'adj' : 'k'}="${key}" data-sc="${sc}" min="${min}" max="${max}" step="${step}" value="${shown}"><output>${shown}</output></label>`;
 };
 const btn = (act, label, ic, o = '') => `<button class="st-btn ${o}" data-act="${act}">${ic ? icon(ic) : ''}${label}</button>`;
 const sectionTitle = (t) => `<h3>${t}</h3>`;
 
+function alignBlock() {
+  const opts = [['page', 'La page'], ['selection', 'La sélection'], ['parent', 'Le calque parent (dessous)'], ['group', 'Le groupe']];
+  const many = unitsOf(sels()).length >= 3;
+  return `${sectionTitle('Aligner par rapport à')}
+    <label><select id="align-rel">${opts.map(([v, t]) => `<option value="${v}" ${S.alignRel === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <div class="st-grid c6">${['l|alignL', 'c|alignC', 'r|alignR', 't|alignT', 'm|alignM', 'b|alignB'].map((x) => { const [h, i] = x.split('|'); return `<button class="st-btn" data-act="align" data-v="${h}" aria-label="Aligner" title="${{ l: 'À gauche', c: 'Centrer horizontalement', r: 'À droite', t: 'En haut', m: 'Centrer verticalement', b: 'En bas' }[h]}">${icon(i)}</button>`; }).join('')}</div>
+    ${many ? `<div class="st-grid c2" style="margin-top:.4rem"><button class="st-btn" data-act="dist" data-v="h">Répartir en largeur</button><button class="st-btn" data-act="dist" data-v="v">Répartir en hauteur</button></div>` : ''}`;
+}
+/** Éditeur de dégradé. target : fill, text, bg, veil ou tool. */
+function gradHolder(target) {
+  const L = layer();
+  if (target === 'bg') return [S.doc, 'bgGrad'];
+  if (target === 'tool') return [S, 'gradTool'];
+  if (target === 'veil') return [L, 'veil'];
+  return [L, 'grad'];
+}
+const getGrad = (t) => { const [o, k] = gradHolder(t); return o && (k === 'grad' && o.type === 'shape' ? E.gradOf(o) : o[k]); };
+function gradBlock(target, label = 'Dégradé') {
+  const g = getGrad(target);
+  const head = target === 'tool' ? '' : `<label class="inline" style="margin-bottom:.5rem"><input type="checkbox" data-act="gradtoggle" data-t="${target}" ${g ? 'checked' : ''}>${label}</label>`;
+  if (!g) return head;
+  const stops = g.stops.map((st, i) => `<div class="st-stop"><input type="color" data-gs="c" data-i="${i}" data-t="${target}" value="${hex(st.c)}" aria-label="Couleur ${i + 1}">
+      <input type="range" data-gs="a" data-i="${i}" data-t="${target}" min="0" max="100" value="${Math.round((st.a ?? 1) * 100)}" title="Opacité"><input type="range" data-gs="p" data-i="${i}" data-t="${target}" min="0" max="100" value="${Math.round(st.p * 100)}" title="Position">
+      ${g.stops.length > 2 ? `<button class="st-btn" data-act="stopdel" data-i="${i}" data-t="${target}" aria-label="Retirer">${icon('close')}</button>` : '<span></span>'}</div>`).join('');
+  const css = `linear-gradient(90deg, ${[...g.stops].sort((a, b) => a.p - b.p).map((st) => `${E.rgba(st.c, st.a ?? 1)} ${Math.round(st.p * 100)}%`).join(',')})`;
+  return `${head}<div class="st-gradbar" style="background:${css}"></div>
+    <label>Type<select data-g="type" data-t="${target}"><option value="linear" ${g.type === 'linear' ? 'selected' : ''}>Linéaire</option><option value="radial" ${g.type === 'radial' ? 'selected' : ''}>Radial</option></select></label>
+    ${g.type === 'linear' ? `<label class="st-slider"><span>Angle</span><input type="range" data-g="angle" data-t="${target}" min="0" max="360" step="1" value="${g.angle}"><output>${g.angle}</output></label>` : ''}
+    <div class="st-small-h"><span>Couleur</span><span>Opacité</span><span>Position</span><span></span></div>${stops}
+    <div class="st-grid c2" style="margin:.4rem 0 .6rem"><button class="st-btn" data-act="stopadd" data-t="${target}">${icon('plus')}Ajouter une couleur</button><button class="st-btn" data-act="stopfade" data-t="${target}">Vers transparent</button></div>
+    <div class="st-presets">${E.GRADIENT_PRESETS.map(([a, b], i) => `<button data-act="gradpreset" data-v="${i}" data-t="${target}" style="background:linear-gradient(135deg,${a},${b})" aria-label="Préréglage ${i + 1}"></button>`).join('')}</div>`;
+}
+function maskBlock(L) {
+  const clips = E.CLIPS.map(([v, t]) => `<option value="${v}" ${(L.clip || '') === v ? 'selected' : ''}>${t}</option>`).join('');
+  const b = S.brush;
+  return `${sectionTitle('Forme de découpe')}<label><select data-k="clip" data-t="str">${clips}</select></label>
+    ${sectionTitle('Masque de calque')}
+    ${L.mask ? `<div class="st-grid c2"><button class="st-btn ${S.maskPaint ? 'on' : ''}" data-act="maskpaint">${icon('brush')}${S.maskPaint ? 'Terminer' : 'Peindre le masque'}</button><button class="st-btn" data-act="maskinv">Inverser</button><button class="st-btn danger" data-act="maskdel" style="grid-column:1/-1">Supprimer le masque</button></div>`
+    : `<button class="st-btn" data-act="maskadd" style="width:100%">${icon('mask')}Ajouter un masque</button><p class="small muted" style="margin-top:.4rem">Un masque permet de cacher ou révéler des zones du calque avec un pinceau, sans rien effacer.</p>`}
+    ${S.maskPaint && L.mask ? `<div class="st-grid c2" style="margin:.7rem 0 .4rem"><button class="st-btn ${b.hide ? 'on' : ''}" data-act="brushmode" data-v="hide">Masquer</button><button class="st-btn ${!b.hide ? 'on' : ''}" data-act="brushmode" data-v="show">Révéler</button></div>
+      <label class="st-slider"><span>Taille</span><input type="range" data-br="size" min="5" max="400" value="${b.size}"><output>${b.size}</output></label>
+      <label class="st-slider"><span>Dureté</span><input type="range" data-br="hard" min="0" max="100" value="${Math.round(b.hard * 100)}"><output>${Math.round(b.hard * 100)}</output></label>
+      <label class="st-slider"><span>Opacité</span><input type="range" data-br="flow" min="5" max="100" value="${Math.round(b.flow * 100)}"><output>${Math.round(b.flow * 100)}</output></label>` : ''}`;
+}
+
 function commonBlock(L) {
   return `
-    ${sectionTitle('Position')}
-    <div class="st-grid c6">${['l|alignL', 'c|alignC', 'r|alignR', 't|alignT', 'm|alignM', 'b|alignB'].map((x) => { const [h, i] = x.split('|'); return `<button class="st-btn" data-act="align" data-v="${h}" aria-label="Aligner" title="Aligner sur la page">${icon(i)}</button>`; }).join('')}</div>
+    ${alignBlock()}
     ${sectionTitle('Aspect')}
     ${slider('Opacité', 'opacity', 0, 100, 1, L.opacity, { scale: 100 })}
+    ${L.type === 'shape' && L.kind !== 'line' ? slider('Opacité du fond', 'fillA', 0, 100, 1, L.fillA ?? 1, { scale: 100 }) : ''}
     ${slider('Rotation', 'rot', -180, 180, 1, L.rot)}
+    <label>Mode de fusion<select data-k="blend" data-t="str">${E.BLENDS.map(([v, t]) => `<option value="${v}" ${(L.blend || 'source-over') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${maskBlock(L)}
     ${sectionTitle('Organisation')}
     <div class="st-grid c4">
       <button class="st-btn" data-act="order" data-v="front" title="Premier plan" aria-label="Premier plan">${icon('front')}</button>
@@ -347,6 +598,7 @@ function textBlock(L) {
     ${slider('Taille', 'size', 12, 400, 1, L.size)}
     ${slider('Interligne', 'lh', 0.8, 2, 0.05, L.lh)}
     ${sectionTitle('Couleur du texte')}${swatches('color', L.color)}
+    ${gradBlock('text', 'Texte en dégradé')}
     ${sectionTitle('Fond du texte')}${swatches('bg', L.bg, { none: true })}
     ${sectionTitle('Contour')}${swatches('stroke', L.stroke, { none: true })}
     ${L.stroke ? slider('Épaisseur', 'strokeW', 0, 30, 1, L.strokeW) : ''}
@@ -357,8 +609,7 @@ function shapeBlock(L) {
   const line = L.kind === 'line';
   return `
     ${line ? '' : `${sectionTitle('Remplissage')}${swatches('fill', L.fill, { none: true })}
-    <label class="inline"><input type="checkbox" data-act="grad" ${L.fill2 ? 'checked' : ''}>Dégradé</label>
-    ${L.fill2 ? `${sectionTitle('Deuxième couleur')}${swatches('fill2', L.fill2)}` : ''}`}
+    ${gradBlock('fill', 'Remplir avec un dégradé')}`}
     ${sectionTitle(line ? 'Couleur' : 'Contour')}${swatches('stroke', L.stroke, { none: !line })}
     ${slider('Épaisseur', 'strokeW', line ? 1 : 0, 60, 1, L.strokeW || (line ? 6 : 0))}
     ${L.kind === 'rect' ? slider('Arrondi', 'radius', 0, 300, 1, L.radius) : ''}`;
@@ -384,6 +635,7 @@ function imageBlock(L) {
     ${slider('Chaleur', 'temperature', -60, 60, 1, f('temperature'), { adj: true })}
     ${slider('Flou', 'blur', 0, 10, 0.5, f('blur'), { adj: true })}
     ${slider('Vignette', 'vignette', 0, 100, 1, f('vignette'), { adj: true })}
+    ${sectionTitle('Voile de couleur')}${gradBlock('veil', 'Ajouter un voile en dégradé')}
     ${sectionTitle('Outils')}
     <div class="st-grid c2">
       <button class="st-btn" data-act="removebg">${icon('wand')}Supprimer le fond</button>
@@ -394,11 +646,19 @@ function imageBlock(L) {
 
 function propsPanel() {
   if (S.tool === 'shape') return `${sectionTitle('Choisir une forme')}
-    <div class="st-grid c3">${[['rect', 'square', 'Rectangle'], ['ellipse', 'circle', 'Ellipse'], ['triangle', 'triangle', 'Triangle'], ['star', 'star', 'Étoile'], ['line', 'minus', 'Ligne']].map(([k, i, t]) => `<button class="st-btn ${S.shapeKind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${icon(i)}${t}</button>`).join('')}</div>
+    <div class="st-grid c3">${[['rect', 'square', 'Rectangle'], ['rounded', 'square', 'Arrondi'], ['ellipse', 'circle', 'Ellipse'], ['triangle', 'triangle', 'Triangle'], ['star', 'star', 'Étoile'], ['diamond', 'square', 'Losange'], ['heart', 'heart', 'Cœur'], ['line', 'minus', 'Ligne']].map(([k, i, t]) => `<button class="st-btn ${S.shapeKind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${icon(i)}${t}</button>`).join('')}</div>
     <p class="st-empty" style="margin-top:1rem">Faites glisser sur la page pour dessiner, ou touchez pour une taille par défaut.</p>`;
   if (S.tool === 'pencil') return `${sectionTitle('Crayon')}${swatches('pc', S.pencil.color, { data: 'pc' })}
     <label class="st-slider" style="margin-top:.8rem"><span>Épaisseur</span><input type="range" data-pw min="2" max="60" step="1" value="${S.pencil.width}"><output>${S.pencil.width}</output></label>
     <p class="st-empty">Dessinez à main levée sur la page. Chaque trait devient un calque que vous pouvez déplacer.</p>`;
+  if (S.tool === 'bucket') return `${sectionTitle('Pot de peinture')}${swatches('pt', S.paint.color, { data: 'pt' })}
+    <label class="inline" style="margin:.7rem 0"><input type="checkbox" data-act="paintgrad" ${S.paint.useGrad ? 'checked' : ''}>Peindre avec le dégradé</label>
+    ${S.paint.useGrad ? gradBlock('tool') : ''}
+    ${slider('Tolérance', 'tol', 0, 120, 1, S.paint.tol, { pt: true })}
+    <p class="st-empty">Touchez une forme, un texte, une icône ou la page pour la remplir. Sur une photo, touchez une zone de couleur proche pour la repeindre.</p>`;
+  if (S.tool === 'gradient') return `${sectionTitle('Dégradé')}${gradBlock('tool')}
+    <p class="st-empty" style="margin-top:.8rem">Faites glisser sur une forme, un texte, une photo ou la page pour y appliquer ce dégradé dans la direction du glissement. S'il y a une sélection, elle est remplie.</p>`;
+  if (S.tool === 'selection') return selectionPanel();
   if (S.tool === 'text') return `<div class="st-empty"><b>Ajouter du texte</b>Touchez la page à l’endroit où placer le texte.</div>`;
   if (S.ids.length > 1) return multiBlock();
   const L = layer();
@@ -413,8 +673,7 @@ function multiBlock() {
       ${grouped ? `<button class="st-btn on" data-act="ungroup">${icon('layers')}Dissocier</button>` : `<button class="st-btn" data-act="group">${icon('layers')}Grouper</button>`}
       <button class="st-btn" data-act="dup">${icon('copy')}Dupliquer</button>
     </div>
-    ${sectionTitle('Position sur la page')}
-    <div class="st-grid c6">${['l|alignL', 'c|alignC', 'r|alignR', 't|alignT', 'm|alignM', 'b|alignB'].map((x) => { const [h, i] = x.split('|'); return `<button class="st-btn" data-act="align" data-v="${h}" aria-label="Aligner">${icon(i)}</button>`; }).join('')}</div>
+    ${alignBlock()}
     ${sectionTitle('Organisation')}
     <div class="st-grid c3">
       <button class="st-btn" data-act="order" data-v="front">${icon('front')}</button>
@@ -444,6 +703,7 @@ function layersPanel() {
 function pagePanel() {
   const d = S.doc;
   return `${sectionTitle('Fond de la page')}${swatches('bg', d.bg, { none: true, data: 'doc' })}
+    ${gradBlock('bg', 'Fond en dégradé')}
     ${sectionTitle('Taille de la page')}
     <div class="st-grid c2">${E.PAGE_SIZES.map((p) => `<button class="st-btn ${p.w === d.w && p.h === d.h ? 'on' : ''}" data-act="size" data-v="${p.id}" style="flex-direction:column;gap:0">${p.label}<small style="font-weight:500;opacity:.75">${p.w} × ${p.h}</small></button>`).join('')}</div>
     <div class="st-grid c3" style="margin-top:.8rem;align-items:end">
@@ -478,6 +738,63 @@ document.querySelectorAll('.st-tabs button').forEach((b) => b.classList.toggle('
   if (S.focusText) { S.focusText = false; setTimeout(() => { const t = $('#txt'); if (t) { t.focus(); t.select(); } }, 60); }
 }
 
+// ---------- Dégradés : accès et édition ----------
+const cloneG = (g) => JSON.parse(JSON.stringify(g));
+function gradRef(t) { // dégradé stocké (matérialise l'ancien fill2 si besoin)
+  const [o, k] = gradHolder(t); if (!o) return null;
+  if (!o[k]) { const g = getGrad(t); if (g) { o[k] = cloneG(g); if (k === 'grad') delete o.fill2; } }
+  return o[k] || null;
+}
+const gradCss = (g) => `linear-gradient(90deg, ${[...g.stops].sort((a, b) => a.p - b.p).map((st) => `${E.rgba(st.c, st.a ?? 1)} ${Math.round(st.p * 100)}%`).join(',')})`;
+function gradToggle(t, on) {
+  const L = layer(), [o, k] = gradHolder(t); if (!o) return;
+  if (!on) { delete o[k]; if (k === 'grad') delete o.fill2; return; }
+  if (t === 'bg') o[k] = E.newGrad(S.doc.bg || '#ffffff', '#1a56ff');
+  else if (t === 'veil') o[k] = { type: 'linear', angle: 90, stops: [{ c: '#000000', a: 0, p: 0 }, { c: '#000000', a: 0.7, p: 1 }] };
+  else if (L && L.type === 'text') o[k] = E.newGrad(L.color || '#111827', '#1a56ff');
+  else o[k] = E.newGrad((L && L.fill) || '#1a56ff', '#06164d');
+}
+function angleOf(a, b, rot = 0) { let d = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI - rot; return Math.round(((d % 360) + 360) % 360); }
+function applyPaint(T) {
+  const g = S.paint.useGrad ? cloneG(S.gradTool) : null, c = S.paint.color;
+  if (T.type === 'shape') { if (g) { T.grad = g; delete T.fill2; if (T.kind === 'line') T.stroke = c; } else { delete T.grad; delete T.fill2; if (T.kind === 'line') T.stroke = c; else T.fill = c; } }
+  else if (T.type === 'text') { if (g) T.grad = g; else { delete T.grad; T.color = c; } }
+  else if (T.type === 'icon' || T.type === 'path') T.color = c;
+}
+function bucketAt(pt) {
+  if (S.selection) {
+    const k = S.selection.c.width / S.doc.w, d = S.selection.c.getContext('2d', { willReadFrequently: true }).getImageData(Math.round(pt.x * k), Math.round(pt.y * k), 1, 1).data;
+    if (d[3] > 20) { fillSelection(S.paint.useGrad); return; }
+  }
+  const hit = E.hitTest(S.doc, pt, 2 / S.cs);
+  if (hit && hit.type === 'image') {
+    const prev = S.selection; S.selection = { c: wandMask(pt, S.paint.tol, true) }; fillSelection(S.paint.useGrad); S.selection = prev; return;
+  }
+  if (hit) { applyPaint(hit); setSel([hit.id]); }
+  else if (S.paint.useGrad) S.doc.bgGrad = cloneG(S.gradTool);
+  else { S.doc.bg = S.paint.color; delete S.doc.bgGrad; }
+  commit(); renderPanel(); invalidate();
+}
+function gradientDrag(a, b) {
+  if (Math.hypot(b.x - a.x, b.y - a.y) < 6 / S.cs) return;
+  if (S.selection) { fillSelection(true, [a, b]); return; }
+  const hit = E.hitTest(S.doc, a, 2 / S.cs), g = cloneG(S.gradTool);
+  if (hit) {
+    g.angle = angleOf(a, b, hit.rot || 0);
+    if (hit.type === 'shape' || hit.type === 'text') { hit.grad = g; delete hit.fill2; setSel([hit.id]); }
+    else if (hit.type === 'image') { hit.veil = g; setSel([hit.id]); }
+    else return toast('Ce type d’élément n’accepte pas de dégradé.', true);
+  } else { g.angle = angleOf(a, b); S.doc.bgGrad = g; }
+  commit(); renderPanel(); invalidate();
+}
+/** Supprime les masques et images qui ne servent plus ni à l'historique ni au document. */
+function gcAssets() {
+  const ids = Object.keys(S.assets); if (ids.length < 8) return;
+  const used = new Set(), re = /"(?:src|origSrc|mask)":"([^"]+)"/g;
+  for (const j of [...S.hist, snap()]) { let m; while ((m = re.exec(j))) used.add(m[1]); }
+  for (const id of ids) if (!used.has(id)) { delete S.assets[id]; S.saved.delete(id); }
+}
+
 // ---------- Réglages : événements ----------
 const setProp = (L, k, v) => { L[k] = v; };
 panel.addEventListener('input', (e) => {
@@ -485,6 +802,19 @@ panel.addEventListener('input', (e) => {
   if (el.dataset.pw !== undefined) { S.pencil.width = Number(el.value); el.nextElementSibling.textContent = el.value; return; }
   if (el.dataset.pc !== undefined) { S.pencil.color = el.value; return; }
   if (el.dataset.doc !== undefined) { S.doc.bg = el.value; invalidate(); return; }
+  if (el.dataset.br) { const k = el.dataset.br, v = Number(el.value); S.brush[k] = k === 'size' ? v : v / 100; el.nextElementSibling.textContent = el.value; return; }
+  if (el.dataset.pt !== undefined) {
+    if (el.type === 'color') S.paint.color = el.value; else if (el.dataset.pt === 'tol') S.paint.tol = Number(el.value);
+    if (el.nextElementSibling && el.nextElementSibling.tagName === 'OUTPUT') el.nextElementSibling.textContent = el.value; return;
+  }
+  if (el.dataset.g || el.dataset.gs) {
+    const g = gradRef(el.dataset.t); if (!g) return;
+    if (el.dataset.g === 'type') g.type = el.value;
+    else if (el.dataset.g === 'angle') { g.angle = Number(el.value); el.nextElementSibling.textContent = el.value; }
+    else { const st = g.stops[Number(el.dataset.i)]; if (st) { if (el.dataset.gs === 'c') st.c = el.value; else if (el.dataset.gs === 'a') st.a = Number(el.value) / 100; else st.p = Number(el.value) / 100; } }
+    const bar = panel.querySelector('.st-gradbar'); if (bar) bar.style.background = gradCss(g);
+    invalidate(); return;
+  }
   if (!L) return;
   if (el.dataset.k) {
     const sc = Number(el.dataset.sc || 1), k = el.dataset.k;
@@ -501,7 +831,10 @@ panel.addEventListener('input', (e) => {
 });
 panel.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.dataset.k === 'shadow' || el.dataset.k === 'font') { commit(); renderPanel(); return; }
+  if (el.id === 'align-rel') { S.alignRel = el.value; return; }
+  if (el.dataset.g || el.dataset.gs) { if (el.dataset.t !== 'tool') commit(); renderPanel(); return; }
+  if (el.dataset.pt === 'feather') { featherSel(Number(el.value)); renderPanel(); return; }
+  if (el.dataset.k === 'shadow' || el.dataset.k === 'font' || el.dataset.k === 'clip' || el.dataset.k === 'blend') { commit(); renderPanel(); invalidate(); return; }
   if (el.dataset.k || el.dataset.adj || el.dataset.doc !== undefined) { commit(); if (el.dataset.adj) renderPanel(); }
 });
 
@@ -520,8 +853,36 @@ panel.addEventListener('click', (e) => {
       if (T) { if (act === 'lhide') T.hidden = !T.hidden; else T.locked = !T.locked; commit(); renderPanel(); invalidate(); }
       e.stopPropagation(); return;
     }
+    const T = a.dataset.t;
+    if (act === 'selmode') { S.selMode = v; renderPanel(); return; }
+    if (act === 'wandcontig') { S.wandContig = a.checked; return; }
+    if (act === 'selinv') { invertSel(); return; }
+    if (act === 'selclear') { clearSel(); return; }
+    if (act === 'selhide') { maskFromSelection('hide'); return; }
+    if (act === 'selkeep') { maskFromSelection('keep'); return; }
+    if (act === 'selfill') { fillSelection(false); return; }
+    if (act === 'selgrad') { fillSelection(true); return; }
+    if (act === 'selcopy') { copySelectionToLayer(false); return; }
+    if (act === 'selcut') { copySelectionToLayer(true); return; }
+    if (act === 'paintgrad') { S.paint.useGrad = a.checked; renderPanel(); return; }
+    if (act === 'dist') { distribute(v); return; }
+    if (act === 'gradtoggle') { gradToggle(T, a.checked); commit(); renderPanel(); invalidate(); return; }
+    if (['stopadd', 'stopdel', 'stopfade', 'gradpreset'].includes(act)) {
+      const g = gradRef(T); if (!g) return;
+      if (act === 'stopadd') { const last = [...g.stops].sort((x, y) => x.p - y.p); g.stops.push({ c: last[last.length - 1].c, a: 1, p: 0.5 }); }
+      else if (act === 'stopdel') g.stops.splice(Number(a.dataset.i), 1);
+      else if (act === 'stopfade') { const sorted = [...g.stops].sort((x, y) => x.p - y.p); sorted[sorted.length - 1].a = 0; }
+      else { const [c1, c2] = E.GRADIENT_PRESETS[Number(v)]; g.stops = [{ c: c1, a: 1, p: 0 }, { c: c2, a: 1, p: 1 }]; }
+      if (T !== 'tool') commit(); renderPanel(); invalidate(); return;
+    }
+    if (act === 'maskadd') { maskAdd(); return; }
+    if (act === 'maskpaint') { S.maskPaint = !S.maskPaint; renderPanel(); invalidate(); return; }
+    if (act === 'maskinv') { maskInvert(); return; }
+    if (act === 'maskdel') { maskDel(); return; }
+    if (act === 'brushmode') { S.brush.hide = v === 'hide'; renderPanel(); return; }
     if (act === 'setc') {
       if (a.dataset.k === 'pc') { S.pencil.color = v; renderPanel(); return; }
+      if (a.dataset.k === 'pt') { S.paint.color = v; renderPanel(); return; }
       if (S.tab === 'page') S.doc.bg = v;
       else if (L) { L[a.dataset.k] = v; if (a.dataset.k === 'stroke' && v && !L.strokeW) L.strokeW = 4; }
       else return;
@@ -543,7 +904,6 @@ panel.addEventListener('click', (e) => {
     else if (act === 'bold') { L.weight = L.weight >= 700 ? 400 : 700; E.prepare(S.doc, invalidate).then(invalidate); commit(); renderPanel(); invalidate(); }
     else if (act === 'italic') { L.italic = !L.italic; E.prepare(S.doc, invalidate).then(invalidate); commit(); renderPanel(); invalidate(); }
     else if (act === 'align-t') { L.align = v; commit(); renderPanel(); invalidate(); }
-    else if (act === 'grad') { L.fill2 = a.checked ? shade(L.fill || '#1a56ff') : ''; commit(); renderPanel(); invalidate(); }
     else if (act === 'filter') { L.filter = v; L.adj = { ...E.FILTERS[v].adj }; commit(); renderPanel(); invalidate(); }
     else if (act === 'crop') { S.crop = !S.crop; renderPanel(); invalidate(); }
     else if (act === 'flip') { L.flip = !L.flip; commit(); renderPanel(); invalidate(); }
@@ -582,10 +942,10 @@ document.querySelectorAll('.st-rail button').forEach((b) => b.addEventListener('
 }));
 function setTool(t) {
   S.tool = t; S.tab = 'props';
-  if (t !== 'select') setSel([]);
+  if (t !== 'select' && t !== 'selection') setSel([]);
   document.querySelectorAll('.st-rail button').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
   ov.style.cursor = t === 'select' ? 'default' : 'crosshair';
-  hint.hidden = true;
+  S.maskPaint = false; hint.hidden = true;
   renderPanel(); invalidate();
 }
 $('#f-image').addEventListener('change', (e) => { addImages(e.target.files); e.target.value = ''; });
@@ -636,6 +996,15 @@ ov.addEventListener('pointerdown', (e) => {
     const T = E.makeLayer('text', { x: clamp(pt.x - 20, 0, S.doc.w - w), y: Math.max(0, pt.y - size / 2), w, size, text: 'Votre texte', color: col });
     S.tool = 'select'; document.querySelectorAll('.st-rail button').forEach((b) => b.classList.toggle('on', b.dataset.tool === 'select'));
     S.focusText = true; addLayer(T); return;
+  }
+  if (S.tool === 'bucket') { bucketAt(pt); return; }
+  if (S.tool === 'gradient') { S.drag = { type: 'grad', start: pt, end: pt }; return; }
+  if (S.tool === 'selection') {
+    if (S.selMode === 'wand') { combineSel(wandMask(pt, S.paint.tol, S.wandContig), selOp(e)); return; }
+    S.drag = { type: 'sel', start: pt, end: pt, pts: [pt], op: selOp(e) }; return;
+  }
+  if (S.maskPaint && L && L.mask && S.tool === 'select') {
+    L.mask = putAsset(cloneCanvas(S.assets[L.mask].canvas)); const d = { type: 'maskbrush', id: L.id, last: null }; S.drag = d; maskStroke(d, pt); invalidate(); return;
   }
   if (S.tool === 'shape') { S.drag = { type: 'create', start: pt, box: null }; return; }
   if (S.tool === 'pencil') { S.drag = { type: 'draw', pts: [pt] }; return; }
@@ -707,6 +1076,7 @@ function doResize(d, pt, shift) {
 ov.addEventListener('pointermove', (e) => {
   const d = S.drag, pt = ptDoc(e);
   if (!d) {
+    if (S.maskPaint) { S.hover = pt; invalidate(); }
     if (S.tool === 'select') {
       const L = layer(); let cur = 'default';
       if (L && !L.locked) { const h = hitHandle(L, pt); if (h) cur = h.kind === 'rotate' ? 'grab' : 'nwse-resize'; else if (E.hitTest(S.doc, pt)) cur = 'move'; } else if (E.hitTest(S.doc, pt)) cur = 'move';
@@ -715,7 +1085,10 @@ ov.addEventListener('pointermove', (e) => {
     return;
   }
   const L = layer();
-  if (d.type === 'move' && d.box) {
+  if (d.type === 'maskbrush') { maskStroke(d, pt); d.at = pt; }
+  else if (d.type === 'grad') d.end = pt;
+  else if (d.type === 'sel') { d.end = pt; if (S.selMode === 'lasso') d.pts.push(pt); }
+  else if (d.type === 'move' && d.box) {
     const nx = d.box.x + pt.x - d.start.x, ny = d.box.y + pt.y - d.start.y;
     const s = e.altKey ? { x: nx, y: ny } : snapMove({ x: nx, y: ny, w: d.box.w, h: d.box.h, rot: 0 }, nx, ny);
     for (const o of d.origs) { const T = byId(o.id); if (T) { T.x = o.x + (s.x - d.box.x); T.y = o.y + (s.y - d.box.y); } }
@@ -786,6 +1159,15 @@ function endDrag() {
     const P = E.makeLayer('path', { x: x0, y: y0, w: Math.max(w, 1), h: Math.max(h, 1), ow: Math.max(w, 1), oh: Math.max(h, 1), pts: pts.map((p) => [p.x - x0, p.y - y0]), color: S.pencil.color, width: S.pencil.width });
     S.doc.layers.push(P); commit(); invalidate(); return;
   }
+  if (d.type === 'maskbrush') { commit(); gcAssets(); invalidate(); return; }
+  if (d.type === 'grad') { gradientDrag(d.start, d.end); gcAssets(); return; }
+  if (d.type === 'sel') {
+    const a = d.start, b = d.end, x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+    if (S.selMode === 'lasso') { if (d.pts.length > 2) combineSel(shapeSel((c) => { c.beginPath(); d.pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.fill(); }), d.op); else if (S.selection && d.op === 'replace') clearSel(); }
+    else if (w < 3 && h < 3) { if (d.op === 'replace') clearSel(); }
+    else combineSel(shapeSel((c) => { if (S.selMode === 'ellipse') { c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); } else c.fillRect(x, y, w, h); }), d.op);
+    invalidate(); return;
+  }
   if (d.type === 'band') { renderPanel(); invalidate(); return; }
   if (d.type === 'move' || d.type === 'resize' || d.type === 'resizeM' || d.type === 'rotate' || d.type === 'pan') { commit(); renderPanel(); }
   invalidate();
@@ -802,7 +1184,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupLayer(); return; }
   if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setSel(S.doc.layers.filter((T) => !T.hidden && !T.locked).map((T) => T.id)); renderPanel(); invalidate(); return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); groupSel(!e.shiftKey); return; }
-  if (e.key === 'Escape') { setSel([]); setTool('select'); return; }
+  if (e.key === 'Escape') { if (S.selection) clearSel(); setSel([]); setTool('select'); return; }
   if (!S.ids.length) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delLayer(); return; }
   const step = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
@@ -900,7 +1282,7 @@ async function projectsModal() {
 
 // ---------- Projets : ouverture, création, sauvegarde ----------
 function newProject(doc, name) {
-  S.doc = doc; S.assets = {}; S.saved = new Set(); setSel([]); S.pid = `p${Date.now().toString(36)}`; S.name = name || 'Sans titre';
+  S.doc = doc; S.assets = {}; S.saved = new Set(); S.selection = null; setSel([]); S.pid = `p${Date.now().toString(36)}`; S.name = name || 'Sans titre';
   S.zoom = 1; S.crop = false; $('#p-name').value = S.name;
   fit(); resetHistory(); E.prepare(S.doc, invalidate).then(invalidate); setTool('select'); scheduleSave(true);
 }
@@ -908,7 +1290,7 @@ function newProject(doc, name) {
 async function openProject(id) {
   const p = await store.loadProject(id); if (!p) return;
   S.assets = {}; S.saved = new Set();
-  const ids = new Set(); p.doc.layers.forEach((L) => { if (L.src) ids.add(L.src); if (L.origSrc) ids.add(L.origSrc); });
+  const ids = new Set(); p.doc.layers.forEach((L) => { if (L.src) ids.add(L.src); if (L.origSrc) ids.add(L.origSrc); if (L.mask) ids.add(L.mask); });
   for (const iid of ids) {
     const blob = await store.loadImage(id, iid); if (!blob) continue;
     const bmp = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
@@ -926,7 +1308,7 @@ async function saveNow() {
   if (!store.available() || !S.pid) return;
   try {
     const blobs = {};
-    for (const L of S.doc.layers) for (const iid of [L.src, L.origSrc]) {
+    for (const L of S.doc.layers) for (const iid of [L.src, L.origSrc, L.mask]) {
       if (iid && S.assets[iid] && !S.saved.has(iid)) { blobs[iid] = await toBlob(S.assets[iid].canvas, S.assets[iid].mime, 0.92); S.saved.add(iid); }
     }
     const k = 200 / Math.max(S.doc.w, S.doc.h), t = document.createElement('canvas'); t.width = Math.round(S.doc.w * k); t.height = Math.round(S.doc.h * k);
