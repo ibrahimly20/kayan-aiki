@@ -35,9 +35,9 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Commerce', id: 'delivery', label: 'Livraison à domicile', w: 1080, h: 1080,
       build: () => doc(1080, 1080, BLUE, [
-        E({ x: 560, y: 520, w: 760, h: 760, fill: '#2f6dff' }),
+        E({ x: 560, y: 520, w: 760, h: 760, fill: '#2a9d68' }),
         T('LIVRAISON', { x: 80, y: 110, w: 900, size: 190, weight: 800, color: WHITE, font: 'Bebas Neue' }),
-        T('à domicile', { x: 80, y: 270, w: 900, size: 130, weight: 400, color: '#bcd0ff', font: 'Pacifico' }),
+        T('à domicile', { x: 80, y: 270, w: 900, size: 130, weight: 400, color: '#b7dcc8', font: 'Pacifico' }),
         T('Commandez par WhatsApp, recevez chez vous le jour même à Niamey.', { x: 80, y: 520, w: 700, size: 52, weight: 400, color: WHITE, lh: 1.3 }),
         ...pill(80, 780, 640, 120, ORANGE, 'Je commande', NAVY, 52),
         ...contact(80, 960, 800, WHITE, 46),
@@ -56,10 +56,10 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Commerce', id: 'flash', label: 'Vente flash (story)', w: 1080, h: 1920,
       build: () => doc(1080, 1920, NAVY, [
-        E({ x: 140, y: 360, w: 800, h: 800, fill: BLUE, fill2: '#2f6dff' }),
+        E({ x: 140, y: 360, w: 800, h: 800, fill: BLUE, fill2: '#2a9d68' }),
         T('VENTE FLASH', { x: 80, y: 150, w: 920, size: 80, weight: 800, color: ORANGE, align: 'center', font: 'Montserrat' }),
         T('-40 %', { x: 140, y: 600, w: 800, size: 250, weight: 800, color: WHITE, align: 'center', lh: 1 }),
-        T('aujourd’hui seulement', { x: 140, y: 920, w: 800, size: 54, weight: 400, color: '#cfdcff', align: 'center' }),
+        T('aujourd’hui seulement', { x: 140, y: 920, w: 800, size: 54, weight: 400, color: '#cfe8da', align: 'center' }),
         T('Sur une sélection de produits.\nStock limité.', { x: 140, y: 1280, w: 800, size: 56, weight: 700, color: WHITE, align: 'center', lh: 1.3 }),
         ...pill(240, 1560, 600, 120, ORANGE, 'Commander', NAVY, 54),
         T(PHONE, { x: 140, y: 1740, w: 800, size: 50, weight: 700, color: WHITE, align: 'center' }),
@@ -108,8 +108,8 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Événements', id: 'birthday', label: 'Anniversaire', w: 1080, h: 1350,
       build: () => doc(1080, 1350, '#fff3e0', [
-        E({ x: -140, y: -140, w: 440, h: 440, fill: '#ffb74d' }), E({ x: 800, y: 140, w: 360, h: 360, fill: '#ff8a1f' }),
-        E({ x: 700, y: 1000, w: 520, h: 520, fill: '#7c3aed' }), E({ x: -120, y: 1050, w: 360, h: 360, fill: '#1a56ff' }),
+        E({ x: -140, y: -140, w: 440, h: 440, fill: '#ffb74d' }), E({ x: 800, y: 140, w: 360, h: 360, fill: '#f5a900' }),
+        E({ x: 700, y: 1000, w: 520, h: 520, fill: '#7c3aed' }), E({ x: -120, y: 1050, w: 360, h: 360, fill: '#087443' }),
         T('Joyeux', { x: 80, y: 280, w: 920, size: 110, weight: 400, color: '#7c3aed', align: 'center', font: 'Pacifico' }),
         T('ANNIVERSAIRE', { x: 80, y: 430, w: 920, size: 130, weight: 800, color: INK, align: 'center', font: 'Bebas Neue' }),
         T('Fatima\nfête ses 25 ans', { x: 80, y: 600, w: 920, size: 90, weight: 800, color: '#ff6a00', align: 'center', lh: 1.1 }),
@@ -119,7 +119,7 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Événements', id: 'party', label: 'Soirée ou concert', w: 1240, h: 1754,
       build: () => doc(1240, 1754, '#0b0b1a', [
-        E({ x: -300, y: -200, w: 1000, h: 1000, fill: '#5b21b6' }), E({ x: 600, y: 700, w: 900, h: 900, fill: '#1a56ff' }),
+        E({ x: -300, y: -200, w: 1000, h: 1000, fill: '#5b21b6' }), E({ x: 600, y: 700, w: 900, h: 900, fill: '#087443' }),
         R({ x: 0, y: 0, w: 1240, h: 1754, fill: 'rgba(11,11,26,.55)' }),
         T('EN DIRECT', { x: 90, y: 130, w: 900, size: 52, weight: 700, color: ORANGE, font: 'Montserrat' }),
         T('NUIT\nÉLECTRIQUE', { x: 90, y: 220, w: 1100, size: 300, weight: 800, color: WHITE, lh: 0.92, font: 'Bebas Neue' }),
@@ -217,8 +217,8 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Emploi et études', id: 'job', label: 'Offre d’emploi', w: 1240, h: 1754,
       build: () => doc(1240, 1754, WHITE, [
-        R({ x: 0, y: 0, w: 1240, h: 520, fill: BLUE, fill2: '#0b2fa8' }),
-        T('NOUS RECRUTONS', { x: 90, y: 110, w: 1000, size: 56, weight: 700, color: '#bcd0ff', font: 'Montserrat' }),
+        R({ x: 0, y: 0, w: 1240, h: 520, fill: BLUE, fill2: '#043f29' }),
+        T('NOUS RECRUTONS', { x: 90, y: 110, w: 1000, size: 56, weight: 700, color: '#b7dcc8', font: 'Montserrat' }),
         T('Chargé(e) de clientèle', { x: 90, y: 200, w: 1060, size: 130, weight: 800, color: WHITE, lh: 1.02 }),
         T('Missions', { x: 90, y: 640, w: 500, size: 56, weight: 800, color: BLUE }),
         T('Accueillir et conseiller les clients\nSuivre les commandes et les paiements\nTenir le fichier clients à jour', { x: 90, y: 730, w: 1060, size: 46, weight: 400, color: INK, lh: 1.5 }),
@@ -242,8 +242,8 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Emploi et études', id: 'enrol', label: 'Inscriptions ouvertes', w: 1080, h: 1080,
       build: () => doc(1080, 1080, BLUE, [
-        E({ x: -200, y: 700, w: 700, h: 700, fill: '#2f6dff' }), E({ x: 700, y: -180, w: 560, h: 560, fill: '#0f3bd1' }),
-        T('RENTRÉE 2026-2027', { x: 80, y: 120, w: 920, size: 48, weight: 700, color: '#bcd0ff', font: 'Montserrat' }),
+        E({ x: -200, y: 700, w: 700, h: 700, fill: '#2a9d68' }), E({ x: 700, y: -180, w: 560, h: 560, fill: '#05583a' }),
+        T('RENTRÉE 2026-2027', { x: 80, y: 120, w: 920, size: 48, weight: 700, color: '#b7dcc8', font: 'Montserrat' }),
         T('Inscriptions\nouvertes', { x: 80, y: 210, w: 920, size: 150, weight: 800, color: WHITE, lh: 1 }),
         T('Maternelle, primaire et collège.\nDossier à retirer au secrétariat.', { x: 80, y: 560, w: 860, size: 50, weight: 400, color: WHITE, lh: 1.35 }),
         ...pill(80, 800, 540, 110, ORANGE, 'Inscrivez-vous', NAVY, 48),
@@ -253,7 +253,7 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Emploi et études', id: 'training', label: 'Formation professionnelle', w: 1200, h: 630,
       build: () => doc(1200, 630, '#0f172a', [
-        E({ x: 760, y: -120, w: 620, h: 620, fill: '#1a56ff' }), E({ x: 880, y: 260, w: 520, h: 520, fill: '#ff8a1f' }),
+        E({ x: 760, y: -120, w: 620, h: 620, fill: '#087443' }), E({ x: 880, y: 260, w: 520, h: 520, fill: '#f5a900' }),
         T('FORMATION', { x: 70, y: 70, w: 700, size: 190, weight: 800, color: WHITE, font: 'Bebas Neue' }),
         T('Initiez-vous au marketing digital\net lancez votre activité en ligne.', { x: 70, y: 310, w: 720, size: 42, weight: 400, color: '#cbd5e1', lh: 1.35 }),
         T('3 semaines. Certificat remis. ' + PHONE, { x: 70, y: 500, w: 780, size: 36, weight: 700, color: '#ffb066' }),
@@ -279,11 +279,11 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
       build: () => doc(1050, 600, NAVY, [
         E({ x: 700, y: -160, w: 520, h: 520, fill: BLUE }),
         T('Prénom Nom', { x: 80, y: 90, w: 700, size: 76, weight: 800, color: WHITE }),
-        T('Consultant en gestion', { x: 80, y: 190, w: 700, size: 38, weight: 400, color: '#9db4ff' }),
+        T('Consultant en gestion', { x: 80, y: 190, w: 700, size: 38, weight: 400, color: '#9bd3b5' }),
         R({ x: 80, y: 270, w: 100, h: 6, fill: ORANGE }),
-        I('phone', { x: 80, y: 340, w: 44, h: 44, color: '#9db4ff' }), T(PHONE, { x: 145, y: 343, w: 600, size: 36, weight: 700, color: WHITE }),
-        I('mail', { x: 80, y: 410, w: 44, h: 44, color: '#9db4ff' }), T('nom@exemple.com', { x: 145, y: 413, w: 600, size: 36, weight: 400, color: WHITE }),
-        I('globe', { x: 80, y: 480, w: 44, h: 44, color: '#9db4ff' }), T('www.exemple.com', { x: 145, y: 483, w: 600, size: 36, weight: 400, color: WHITE }),
+        I('phone', { x: 80, y: 340, w: 44, h: 44, color: '#9bd3b5' }), T(PHONE, { x: 145, y: 343, w: 600, size: 36, weight: 700, color: WHITE }),
+        I('mail', { x: 80, y: 410, w: 44, h: 44, color: '#9bd3b5' }), T('nom@exemple.com', { x: 145, y: 413, w: 600, size: 36, weight: 400, color: WHITE }),
+        I('globe', { x: 80, y: 480, w: 44, h: 44, color: '#9bd3b5' }), T('www.exemple.com', { x: 145, y: 483, w: 600, size: 36, weight: 400, color: WHITE }),
       ]),
     },
     {
@@ -299,7 +299,7 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Professionnel', id: 'badge', label: 'Carte de membre', w: 1050, h: 600,
       build: () => doc(1050, 600, WHITE, [
-        R({ x: 0, y: 0, w: 1050, h: 170, fill: BLUE, fill2: '#0b2fa8' }),
+        R({ x: 0, y: 0, w: 1050, h: 170, fill: BLUE, fill2: '#043f29' }),
         T('ASSOCIATION JEUNESSE ET AVENIR', { x: 50, y: 56, w: 950, size: 44, weight: 800, color: WHITE, font: 'Montserrat' }),
         R({ x: 50, y: 230, w: 240, h: 300, fill: '#e5e7eb', radius: 14 }), I('user', { x: 100, y: 300, w: 140, h: 140, color: '#9ca3af', sw: 1.2 }),
         T('CARTE DE MEMBRE', { x: 340, y: 220, w: 650, size: 30, weight: 700, color: BLUE, font: 'Montserrat' }),
@@ -360,9 +360,9 @@ export function MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WH
     {
       cat: 'Réseaux sociaux', id: 'fbcover', label: 'Couverture Facebook', w: 1640, h: 624,
       build: () => doc(1640, 624, BLUE, [
-        E({ x: 1100, y: -200, w: 700, h: 700, fill: '#2f6dff' }), E({ x: 1300, y: 300, w: 500, h: 500, fill: '#0f3bd1' }),
+        E({ x: 1100, y: -200, w: 700, h: 700, fill: '#2a9d68' }), E({ x: 1300, y: 300, w: 500, h: 500, fill: '#05583a' }),
         T('Entreprise Exemple', { x: 90, y: 150, w: 1100, size: 96, weight: 800, color: WHITE }),
-        T('Conseil, vente et livraison à Niamey', { x: 90, y: 300, w: 1000, size: 54, weight: 400, color: '#cfdcff' }),
+        T('Conseil, vente et livraison à Niamey', { x: 90, y: 300, w: 1000, size: 54, weight: 400, color: '#cfe8da' }),
         ...pill(90, 440, 520, 90, ORANGE, PHONE, NAVY, 42),
       ]),
     },

@@ -1,20 +1,20 @@
 /* Kayan Aiki — styles communs
-   Direction : documents administratifs. Encre bleue de tampon sur papier blanc,
-   une seule couleur forte, des filets fins, aucune décoration superflue. */
+   Charte : vert Kayan #087443, jaune #F5A900, vert forêt #123C2D, fond papier #F7F8F3. */
 :root {
-  --ink: #1a56ff;          /* bleu encre (couleur principale) */
-  --ink-dark: #0f3bd1;
-  --ink-soft: #eaf0ff;
-  --navy: #06164d;
+  --ink: #087443;          /* vert Kayan (couleur principale) */
+  --ink-dark: #05583a;
+  --ink-soft: #e6f3ec;
+  --navy: #092d22;
+  --forest: #123c2d;
   --paper: #ffffff;
-  --bg: #f4f7ff;
+  --bg: #f7f8f3;
   --text: #16181d;
   --muted: #5b616d;
   --rule: #dde1e7;
   --rule-strong: #c4cad3;
-  --pro: #ff8a1f;          /* réservé à l’offre Pro */
-  --wa: #1a56ff;           /* réservé aux boutons WhatsApp */
-  --good: #0f3bd1;
+  --pro: #f5a900;          /* réservé à l’offre Pro */
+  --wa: #087443;           /* réservé aux boutons WhatsApp */
+  --good: #05583a;
   --warn: #9c5700;
   --danger: #b3332a;
   --radius: 16px;
@@ -66,14 +66,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 /* Boutons */
 .btn { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: .5rem; font: inherit; font-weight: 700; font-size: .95rem; line-height: 1.2; padding: .72rem 1.15rem; border-radius: var(--radius-sm); border: 1px solid var(--rule-strong); background: var(--paper); color: var(--text); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn:hover { border-color: var(--ink); color: var(--ink); }
-.btn.primary:hover, .btn.wa:hover, .btn.pro:hover { color: #fff; }
+.btn.primary:hover, .btn.wa:hover { color: #fff; }
+.btn.pro:hover { color: #123c2d; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
-.btn.primary { box-shadow: 0 6px 16px -6px rgba(26,86,255,.55); }
+.btn.primary { box-shadow: 0 6px 16px -6px rgba(8,116,67,.55); }
 .btn.primary:hover { background: var(--ink-dark); border-color: var(--ink-dark); }
 .btn.wa { background: var(--wa); border-color: var(--wa); color: #fff; }
 .btn.wa:hover { border-color: var(--ink-dark); background: var(--ink-dark); }
-.btn.pro { background: var(--pro); border-color: var(--pro); color: #fff; }
+.btn.pro { background: var(--pro); border-color: var(--pro); color: #123c2d; }
 .btn.big { padding: .85rem 1.3rem; font-size: 1rem; }
 .btn.sm { padding: .38rem .7rem; font-size: .85rem; }
 .btn.block { display: flex; width: 100%; }
@@ -91,7 +92,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .ka-account { margin-left: auto; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .ka-chip { display: inline-flex; align-items: center; gap: .35rem; font: inherit; font-size: .875rem; font-weight: 600; color: var(--text); background: none; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); padding: .35rem .7rem; text-decoration: none; cursor: pointer; }
 .ka-chip:hover { border-color: var(--text); }
-.ka-chip.go-pro { background: var(--pro); border-color: var(--pro); color: #fff; }
+.ka-chip.go-pro { background: var(--pro); border-color: var(--pro); color: #123c2d; }
 .ka-chip.pro { color: var(--ink); border-color: var(--ink); background: var(--ink-soft); }
 .ka-left { font-size: .85rem; color: var(--muted); margin-right: .2rem; }
 
@@ -132,7 +133,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .tabs button + button { border-left: 1px solid var(--rule-strong); }
 .tabs button.active { background: var(--ink); color: #fff; }
 
-.result { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border-radius: var(--radius-sm); background: var(--ink-soft); border: 1px solid #c9d8ff; }
+.result { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border-radius: var(--radius-sm); background: var(--ink-soft); border: 1px solid #c4e2d2; }
 .result > .ic { color: var(--good); width: 22px; height: 22px; margin-top: .1rem; }
 .result.neutral { background: var(--bg); border-color: var(--rule); }
 .result.neutral > .ic { color: var(--muted); }

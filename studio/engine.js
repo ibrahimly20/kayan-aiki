@@ -49,9 +49,9 @@ export function makeLayer(type, props = {}) {
   const base = { id: newId(), type, x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, locked: false, hidden: false };
   const defaults = {
     text: { text: 'Votre texte', font: 'Plus Jakarta Sans', size: 90, weight: 700, italic: false, align: 'left', color: '#111827', lh: 1.15, bg: '', stroke: '', strokeW: 0, shadow: false, w: 600, h: 100 },
-    shape: { kind: 'rect', fill: '#1a56ff', fill2: '', stroke: '', strokeW: 0, radius: 0 },
+    shape: { kind: 'rect', fill: '#087443', fill2: '', stroke: '', strokeW: 0, radius: 0 },
     image: { src: '', zoom: 1, ox: 0, oy: 0, flip: false, radius: 0, adj: {}, filter: 'none' },
-    icon: { name: 'star', color: '#1a56ff', sw: 1.75 },
+    icon: { name: 'star', color: '#087443', sw: 1.75 },
     path: { pts: [], ow: 1, oh: 1, color: '#111827', width: 8 },
   };
   return Object.assign(base, defaults[type], props);
@@ -103,8 +103,8 @@ export function iconImage(name, color, sw, onReady) {
 
 // ---------- Dégradés ----------
 export const GRADIENT_PRESETS = [
-  ['#1a56ff', '#06164d'], ['#ff8a1f', '#e11d48'], ['#7c3aed', '#1a56ff'], ['#facc15', '#ff8a1f'],
-  ['#111827', '#4b5563'], ['#ffffff', '#9db4ff'], ['#0ea5e9', '#1a56ff'], ['#e11d48', '#7c3aed'],
+  ['#087443', '#092d22'], ['#f5a900', '#e11d48'], ['#7c3aed', '#087443'], ['#facc15', '#f5a900'],
+  ['#111827', '#4b5563'], ['#ffffff', '#9bd3b5'], ['#0ea5e9', '#087443'], ['#e11d48', '#7c3aed'],
 ];
 export const BLENDS = [['source-over', 'Normal'], ['multiply', 'Produit (assombrit)'], ['screen', 'Écran (éclaircit)'], ['overlay', 'Incrustation'], ['darken', 'Plus sombre'], ['lighten', 'Plus clair'], ['color-dodge', 'Densité couleur -'], ['soft-light', 'Lumière douce'], ['difference', 'Différence']];
 export const CLIPS = [['', 'Aucun'], ['ellipse', 'Cercle ou ellipse'], ['rounded', 'Coins arrondis'], ['triangle', 'Triangle'], ['star', 'Étoile'], ['diamond', 'Losange'], ['heart', 'Cœur']];
@@ -112,7 +112,7 @@ export function rgba(hex, a = 1) {
   const m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex || 'transparent';
   const n = parseInt(m[1], 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
-export const newGrad = (c1 = '#1a56ff', c2 = '#06164d') => ({ type: 'linear', angle: 45, stops: [{ c: c1, a: 1, p: 0 }, { c: c2, a: 1, p: 1 }] });
+export const newGrad = (c1 = '#087443', c2 = '#092d22') => ({ type: 'linear', angle: 45, stops: [{ c: c1, a: 1, p: 0 }, { c: c2, a: 1, p: 1 }] });
 /** Dégradé d'un calque (compatible avec l'ancien champ fill2). */
 export const gradOf = (L) => L.grad || (L.fill2 && L.fill ? newGrad(L.fill, L.fill2) : null);
 /** Crée un dégradé dans le repère centré d'une boîte w x h. */

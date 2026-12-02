@@ -1,7 +1,7 @@
 // Modèles prêts à modifier. Chaque modèle est construit par code : aucune image à télécharger.
 import { makeLayer, newDoc } from './engine.js';
 
-const BLUE = '#1a56ff', NAVY = '#06164d', SKY = '#eaf0ff', ORANGE = '#ff8a1f', INK = '#111827', WHITE = '#ffffff';
+const BLUE = '#087443', NAVY = '#092d22', SKY = '#e6f3ec', ORANGE = '#f5a900', INK = '#111827', WHITE = '#ffffff';
 
 const T = (text, o) => makeLayer('text', { text, ...o });
 const R = (o) => makeLayer('shape', { kind: 'rect', ...o });
@@ -19,11 +19,11 @@ export const TEMPLATES = [
   {
     cat: 'Commerce', id: 'promo', label: 'Promotion', w: 1080, h: 1350,
     build: () => doc(1080, 1350, NAVY, [
-      E({ x: 560, y: -240, w: 760, h: 760, fill: BLUE, fill2: '#2f6dff' }),
+      E({ x: 560, y: -240, w: 760, h: 760, fill: BLUE, fill2: '#2a9d68' }),
       E({ x: -200, y: 940, w: 560, h: 560, fill: '#0f2a7a' }),
       T('GRANDE VENTE', { x: 80, y: 120, w: 700, size: 40, weight: 700, color: ORANGE, font: 'Montserrat' }),
       T('Jusqu’à\n50 %\nde réduction', { x: 80, y: 190, w: 900, size: 124, weight: 800, color: WHITE, lh: 1.02 }),
-      T('Sur toute la collection, du lundi au samedi. Quantités limitées.', { x: 80, y: 740, w: 700, size: 42, weight: 400, color: '#c7d6ff', lh: 1.3 }),
+      T('Sur toute la collection, du lundi au samedi. Quantités limitées.', { x: 80, y: 740, w: 700, size: 42, weight: 400, color: '#c4e2d2', lh: 1.3 }),
       R({ x: 80, y: 960, w: 520, h: 120, fill: ORANGE, radius: 60 }),
       T('Je commande', { x: 80, y: 990, w: 520, size: 52, weight: 700, color: NAVY, align: 'center' }),
       I('phone', { x: 80, y: 1176, w: 56, h: 56, color: WHITE }),
@@ -33,9 +33,9 @@ export const TEMPLATES = [
   {
     cat: 'Événements', id: 'event', label: 'Affiche d’événement', w: 1240, h: 1754,
     build: () => doc(1240, 1754, WHITE, [
-      R({ x: 0, y: 0, w: 1240, h: 1000, fill: BLUE, fill2: '#0b2fa8' }),
+      R({ x: 0, y: 0, w: 1240, h: 1000, fill: BLUE, fill2: '#043f29' }),
       E({ x: 780, y: 480, w: 700, h: 700, fill: 'rgba(255,255,255,.1)' }),
-      T('CONFÉRENCE', { x: 90, y: 110, w: 800, size: 46, weight: 700, color: '#bcd0ff', font: 'Montserrat' }),
+      T('CONFÉRENCE', { x: 90, y: 110, w: 800, size: 46, weight: 700, color: '#b7dcc8', font: 'Montserrat' }),
       T('Entreprendre\nau Niger', { x: 90, y: 190, w: 1060, size: 190, weight: 800, color: WHITE, lh: 1, font: 'Bebas Neue' }),
       T('Rencontres, ateliers et conseils pour lancer votre activité.', { x: 90, y: 680, w: 800, size: 48, weight: 400, color: WHITE, lh: 1.3 }),
       I('calendar', { x: 90, y: 1110, w: 70, h: 70, color: BLUE }),
@@ -49,7 +49,7 @@ export const TEMPLATES = [
   {
     cat: 'Professionnel', id: 'card', label: 'Carte de visite', w: 1050, h: 600,
     build: () => doc(1050, 600, WHITE, [
-      R({ x: 0, y: 0, w: 400, h: 600, fill: BLUE, fill2: '#0b2fa8' }),
+      R({ x: 0, y: 0, w: 400, h: 600, fill: BLUE, fill2: '#043f29' }),
       T('MA', { x: 0, y: 200, w: 400, size: 190, weight: 800, color: WHITE, align: 'center', font: 'Bebas Neue' }),
       T('Prénom Nom', { x: 460, y: 90, w: 540, size: 66, weight: 800, color: INK }),
       T('Fonction ou activité', { x: 460, y: 175, w: 540, size: 36, weight: 400, color: '#4b5563' }),
@@ -65,8 +65,8 @@ export const TEMPLATES = [
   {
     cat: 'Commerce', id: 'offer', label: 'Offre du jour', w: 1080, h: 1080,
     build: () => doc(1080, 1080, SKY, [
-      E({ x: 140, y: 140, w: 800, h: 800, fill: BLUE, fill2: '#0b2fa8' }),
-      T('OFFRE DU JOUR', { x: 140, y: 290, w: 800, size: 48, weight: 700, color: '#bcd0ff', align: 'center', font: 'Montserrat' }),
+      E({ x: 140, y: 140, w: 800, h: 800, fill: BLUE, fill2: '#043f29' }),
+      T('OFFRE DU JOUR', { x: 140, y: 290, w: 800, size: 48, weight: 700, color: '#b7dcc8', align: 'center', font: 'Montserrat' }),
       T('-30 %', { x: 140, y: 360, w: 800, size: 250, weight: 800, color: WHITE, align: 'center', lh: 1 }),
       T('sur votre première commande', { x: 240, y: 660, w: 600, size: 48, weight: 400, color: WHITE, align: 'center', lh: 1.25 }),
       R({ x: 330, y: 880, w: 420, h: 100, fill: ORANGE, radius: 50 }),
@@ -91,7 +91,7 @@ export const TEMPLATES = [
       R({ x: 80, y: 80, w: 24, h: 330, fill: ORANGE }),
       T('NOUS\nRECRUTONS', { x: 140, y: 70, w: 860, size: 170, weight: 800, color: WHITE, lh: 0.98, font: 'Bebas Neue' }),
       T('Assistant(e) commercial(e)', { x: 80, y: 500, w: 920, size: 56, weight: 700, color: WHITE }),
-      T('Niamey. CDI. Débutants acceptés.\nEnvoyez votre CV par WhatsApp.', { x: 80, y: 600, w: 920, size: 44, weight: 400, color: '#c7d6ff', lh: 1.35 }),
+      T('Niamey. CDI. Débutants acceptés.\nEnvoyez votre CV par WhatsApp.', { x: 80, y: 600, w: 920, size: 44, weight: 400, color: '#c4e2d2', lh: 1.35 }),
       R({ x: 80, y: 860, w: 560, h: 110, fill: BLUE, radius: 55 }),
       I('message', { x: 120, y: 886, w: 58, h: 58, color: WHITE }),
       T('+227 00 00 00 00', { x: 200, y: 890, w: 440, size: 44, weight: 700, color: WHITE }),
@@ -100,7 +100,7 @@ export const TEMPLATES = [
   {
     cat: 'Réseaux sociaux', id: 'quote', label: 'Citation', w: 1080, h: 1920,
     build: () => doc(1080, 1920, BLUE, [
-      R({ x: 0, y: 0, w: 1080, h: 1920, fill: '#2a66ff', fill2: '#0b2fa8' }),
+      R({ x: 0, y: 0, w: 1080, h: 1920, fill: '#0c9a5c', fill2: '#043f29' }),
       T('“', { x: 90, y: 330, w: 300, size: 420, weight: 800, color: 'rgba(255,255,255,.25)', font: 'Playfair Display' }),
       T('La réussite appartient à ceux qui commencent aujourd’hui.', { x: 90, y: 640, w: 900, size: 100, weight: 700, color: WHITE, lh: 1.15, font: 'Playfair Display' }),
       R({ x: 90, y: 1260, w: 120, h: 6, fill: ORANGE }),
@@ -112,9 +112,9 @@ export const TEMPLATES = [
     build: () => {
       const rows = [['Prestation simple', '5 000'], ['Prestation standard', '10 000'], ['Prestation complète', '20 000'], ['Livraison', '1 000']];
       const L = [
-        R({ x: 0, y: 0, w: 874, h: 300, fill: BLUE, fill2: '#0b2fa8' }),
+        R({ x: 0, y: 0, w: 874, h: 300, fill: BLUE, fill2: '#043f29' }),
         T('Nos tarifs', { x: 70, y: 90, w: 740, size: 120, weight: 800, color: WHITE, font: 'Bebas Neue' }),
-        T('Prix en FCFA, valables jusqu’à fin décembre.', { x: 70, y: 220, w: 740, size: 32, weight: 400, color: '#cfdcff' }),
+        T('Prix en FCFA, valables jusqu’à fin décembre.', { x: 70, y: 220, w: 740, size: 32, weight: 400, color: '#cfe8da' }),
       ];
       rows.forEach(([a, b], i) => {
         const y = 380 + i * 150;

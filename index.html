@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kayan Aiki — Outils pour vos documents, photos et factures</title>
   <meta name="description" content="Factures en FCFA, scanner de documents en PDF, photo d’identité au bon format, compression de PDF et de vidéos. En français, sur téléphone.">
-  <meta name="theme-color" content="#1a56ff">
+  <meta name="theme-color" content="#087443">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,7 +17,7 @@
     .c { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem; }
 
     /* Héro */
-    .hero { background: linear-gradient(160deg, #2a66ff 0%, #1a56ff 35%, #0b2fa8 100%); color: #fff; position: relative; overflow: hidden; }
+    .hero { background: linear-gradient(160deg, #0c9a5c 0%, #087443 40%, #043f29 100%); color: #fff; position: relative; overflow: hidden; }
     .hero::before { content: ""; position: absolute; width: 760px; height: 760px; border-radius: 50%; right: -180px; top: -260px; background: radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,0) 68%); }
     .hero .c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; padding-top: 4.5rem; padding-bottom: 5.5rem; position: relative; }
     .hero h1 { font-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.1rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 800; margin: 0 0 1.4rem; }
@@ -33,11 +33,11 @@
 
     /* Téléphone */
     .stage { position: relative; height: 560px; }
-    .phone { position: absolute; left: 50%; top: 0; transform: translateX(-50%) rotate(3deg); width: 290px; height: 560px; background: #0a1a52; border-radius: 44px; padding: 11px; box-shadow: 0 50px 90px -30px rgba(3,12,60,.8), inset 0 0 0 2px rgba(255,255,255,.12); }
-    .screen { background: #f4f7ff; height: 100%; border-radius: 34px; overflow: hidden; color: var(--text); padding: 1.1rem 1rem; display: flex; flex-direction: column; gap: .7rem; }
+    .phone { position: absolute; left: 50%; top: 0; transform: translateX(-50%) rotate(3deg); width: 290px; height: 560px; background: #0b2e21; border-radius: 44px; padding: 11px; box-shadow: 0 50px 90px -30px rgba(3,12,60,.8), inset 0 0 0 2px rgba(255,255,255,.12); }
+    .screen { background: #f7f8f3; height: 100%; border-radius: 34px; overflow: hidden; color: var(--text); padding: 1.1rem 1rem; display: flex; flex-direction: column; gap: .7rem; }
     .scr-top { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: .95rem; }
     .scr-top small { color: var(--muted); font-weight: 600; }
-    .inv { background: #fff; border-radius: 18px; padding: .9rem .95rem; box-shadow: 0 6px 18px -10px rgba(26,86,255,.4); font-size: .78rem; }
+    .inv { background: #fff; border-radius: 18px; padding: .9rem .95rem; box-shadow: 0 6px 18px -10px rgba(8,116,67,.4); font-size: .78rem; }
     .inv-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .6rem; }
     .inv-h b { font-size: .8rem; white-space: nowrap; }
     .tag { background: var(--ink-soft); color: var(--ink); font-weight: 700; padding: .12rem .5rem; border-radius: 99px; font-size: .7rem; }
@@ -64,14 +64,14 @@
 
     .tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; list-style: none; margin: 0; padding: 0; }
     .tool { display: flex; flex-direction: column; height: 100%; padding: 2rem; background: #fff; border: 1px solid var(--rule); border-radius: 24px; color: var(--text); text-decoration: none; transition: transform .18s, box-shadow .18s, border-color .18s; }
-    .tool:hover { transform: translateY(-4px); border-color: var(--ink); box-shadow: 0 24px 48px -26px rgba(26,86,255,.55); }
+    .tool:hover { transform: translateY(-4px); border-color: var(--ink); box-shadow: 0 24px 48px -26px rgba(8,116,67,.55); }
     .tool-ic { width: 64px; height: 64px; border-radius: 18px; background: var(--ink); color: #fff; display: grid; place-items: center; margin-bottom: 1.4rem; }
     .tool-ic .ic { width: 32px; height: 32px; stroke-width: 1.6; }
     .tool-name { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: .5rem; }
     .tool-desc { color: var(--muted); font-size: 1.04rem; line-height: 1.55; flex: 1; }
     .tool-go { display: inline-flex; align-items: center; gap: .35rem; margin-top: 1.5rem; color: var(--ink); font-weight: 700; }
     .tools li.wide { grid-column: 1 / -1; }
-    .tool.feature { flex-direction: row; gap: 2rem; align-items: center; background: linear-gradient(160deg, #f4f7ff, #e3ebff); border-color: #c9d8ff; }
+    .tool.feature { flex-direction: row; gap: 2rem; align-items: center; background: linear-gradient(160deg, #f7f8f3, #e3f0e8); border-color: #c4e2d2; }
     .tool.feature .tool-ic { margin: 0; width: 88px; height: 88px; border-radius: 24px; flex: none; }
     .tool.feature .tool-ic .ic { width: 44px; height: 44px; }
     .tool.feature .tool-name { font-size: 1.9rem; }
@@ -86,11 +86,11 @@
     .steps b { display: block; font-size: 1.25rem; letter-spacing: -.02em; margin-bottom: .4rem; }
     .steps span { color: var(--muted); }
 
-    .proband { background: linear-gradient(160deg, #0b2fa8, #06164d); color: #fff; border-radius: 32px; padding: 4rem 3.5rem; display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; }
+    .proband { background: linear-gradient(160deg, #043f29, #092d22); color: #fff; border-radius: 32px; padding: 4rem 3.5rem; display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; }
     .proband h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); letter-spacing: -.04em; line-height: 1.04; font-weight: 800; margin-bottom: 1rem; color: #fff; }
     .proband p { color: rgba(255,255,255,.8); font-size: 1.12rem; max-width: 30em; }
     .proband .ka-checks { font-size: 1.08rem; margin: 1.4rem 0 0; }
-    .proband .ka-checks .ic { color: #8fb3ff; }
+    .proband .ka-checks .ic { color: #f5c542; }
     .price-card { background: #fff; color: var(--text); border-radius: 26px; padding: 2.2rem; }
     .price-card .lab { color: var(--muted); font-weight: 600; }
     .price { font-size: clamp(2.8rem, 2rem + 3vw, 4.2rem); font-weight: 800; letter-spacing: -.05em; line-height: 1; margin: .5rem 0 .4rem; color: var(--ink); }
@@ -175,7 +175,7 @@
           <span class="tool-txt">
             <span class="tool-badge">Nouveau</span>
             <span class="tool-name">Studio</span>
-            <span class="tool-desc">Créez affiches, flyers, cartes de visite et publications à partir de modèles, ou retouchez vos photos : calques, texte, formes, filtres et suppression du fond.</span>
+            <span class="tool-desc">Un éditeur de création complet : affiches, publications, retouche photo et maquettes d’interfaces. Calques, masques, dégradés, composants, export HTML avec Bootstrap ou Tailwind.</span>
             <span class="tool-go">Ouvrir le Studio <span data-icon="chevronRight"></span></span>
           </span>
         </a></li>
@@ -260,7 +260,7 @@
 
   <footer>
     <div class="c">
-      <b>Kayan Aiki</b>
+      <img src="assets/logo-sombre.svg" alt="Kayan Aiki, votre boîte à outils numérique" style="height:64px;width:auto;border-radius:12px">
       <a id="foot-wa" target="_blank" rel="noopener"></a>
     </div>
   </footer>

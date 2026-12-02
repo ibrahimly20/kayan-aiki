@@ -10,7 +10,7 @@ const TOOL = 'studio';
 const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
-const PALETTE = ['#111827', '#ffffff', '#1a56ff', '#06164d', '#ff8a1f', '#e11d48', '#16a34a', '#facc15', '#7c3aed', '#9ca3af'];
+const PALETTE = ['#111827', '#ffffff', '#087443', '#092d22', '#f5a900', '#e11d48', '#16a34a', '#facc15', '#7c3aed', '#9ca3af'];
 const MIN = 24;
 const OVP = 44; // marge du calque de poignées autour de la page (px)
 
@@ -25,8 +25,8 @@ const cctx = cv.getContext('2d'), octx = ov.getContext('2d');
 const S = {
   doc: E.newDoc(1080, 1080), assets: {}, sel: null, ids: [], selection: null, selMode: 'rect', wandContig: true, tool: 'select', zoom: 1, tab: 'props',
   hist: [], hi: -1, pid: null, name: 'Sans titre', crop: false, shapeKind: 'rect',
-  pencil: { color: '#111827', width: 10 }, alignRel: 'page', paint: { color: '#1a56ff', useGrad: false, tol: 32 },
-  gradTool: E.newGrad('#1a56ff', '#06164d'), brush: { hide: true, size: 80, hard: 0.5, flow: 1 }, maskPaint: false, guides: [], cs: 1, drag: null, focusText: false, saved: new Set(),
+  pencil: { color: '#111827', width: 10 }, alignRel: 'page', paint: { color: '#087443', useGrad: false, tol: 32 },
+  gradTool: E.newGrad('#087443', '#092d22'), brush: { hide: true, size: 80, hard: 0.5, flow: 1 }, maskPaint: false, guides: [], cs: 1, drag: null, focusText: false, saved: new Set(),
 };
 const byId = (id) => S.doc.layers.find((l) => l.id === id) || null;
 const layer = () => (S.ids.length === 1 ? byId(S.ids[0]) : null);
@@ -91,7 +91,7 @@ function drawOverlay() {
     E.layoutText && L.type === 'text' && E.layoutText(L);
     octx.save();
     octx.translate(L.x + L.w / 2, L.y + L.h / 2); octx.rotate(E.toRad(L.rot));
-    octx.lineWidth = 1.5 * u; octx.strokeStyle = '#1a56ff';
+    octx.lineWidth = 1.5 * u; octx.strokeStyle = '#087443';
     if (S.crop && L.type === 'image') octx.setLineDash([6 * u, 4 * u]);
     octx.strokeRect(-L.w / 2, -L.h / 2, L.w, L.h);
     octx.setLineDash([]);
@@ -104,13 +104,13 @@ function drawOverlay() {
       }
       const ry = -L.h / 2 - 30 * u;
       octx.beginPath(); octx.moveTo(0, -L.h / 2); octx.lineTo(0, ry); octx.stroke();
-      octx.beginPath(); octx.arc(0, ry, 7 * u, 0, Math.PI * 2); octx.fillStyle = '#1a56ff'; octx.fill();
+      octx.beginPath(); octx.arc(0, ry, 7 * u, 0, Math.PI * 2); octx.fillStyle = '#087443'; octx.fill();
     }
     octx.restore();
   }
   const ml = sels();
   if (ml.length > 1) {
-    octx.lineWidth = 1.2 * u; octx.strokeStyle = '#1a56ff';
+    octx.lineWidth = 1.2 * u; octx.strokeStyle = '#087443';
     for (const T of ml) {
       octx.save(); octx.translate(T.x + T.w / 2, T.y + T.h / 2); octx.rotate(E.toRad(T.rot));
       octx.strokeRect(-T.w / 2, -T.h / 2, T.w, T.h); octx.restore();
@@ -129,21 +129,21 @@ function drawOverlay() {
   }
   { const d = S.drag;
     if (d && d.type === 'sel') {
-      octx.strokeStyle = '#1a56ff'; octx.fillStyle = 'rgba(26,86,255,.15)'; octx.lineWidth = 1.5 * u; octx.setLineDash([6 * u, 4 * u]); octx.beginPath();
+      octx.strokeStyle = '#087443'; octx.fillStyle = 'rgba(8,116,67,.15)'; octx.lineWidth = 1.5 * u; octx.setLineDash([6 * u, 4 * u]); octx.beginPath();
       const x = Math.min(d.start.x, d.end.x), y = Math.min(d.start.y, d.end.y), w = Math.abs(d.end.x - d.start.x), h = Math.abs(d.end.y - d.start.y);
       if (S.selMode === 'lasso') { d.pts.forEach((q, i) => (i ? octx.lineTo(q.x, q.y) : octx.moveTo(q.x, q.y))); octx.closePath(); }
       else if (S.selMode === 'ellipse') octx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); else octx.rect(x, y, w, h);
       octx.fill(); octx.stroke(); octx.setLineDash([]);
     }
     if (d && d.type === 'grad') {
-      octx.strokeStyle = '#ff8a1f'; octx.fillStyle = '#fff'; octx.lineWidth = 2 * u; octx.beginPath(); octx.moveTo(d.start.x, d.start.y); octx.lineTo(d.end.x, d.end.y); octx.stroke();
+      octx.strokeStyle = '#f5a900'; octx.fillStyle = '#fff'; octx.lineWidth = 2 * u; octx.beginPath(); octx.moveTo(d.start.x, d.start.y); octx.lineTo(d.end.x, d.end.y); octx.stroke();
       for (const q of [d.start, d.end]) { octx.beginPath(); octx.arc(q.x, q.y, 6 * u, 0, Math.PI * 2); octx.fill(); octx.stroke(); }
     }
-    if (S.maskPaint && S.hover && !d) { octx.strokeStyle = '#ff8a1f'; octx.lineWidth = 1.5 * u; octx.beginPath(); octx.arc(S.hover.x, S.hover.y, S.brush.size / 2, 0, Math.PI * 2); octx.stroke(); }
+    if (S.maskPaint && S.hover && !d) { octx.strokeStyle = '#f5a900'; octx.lineWidth = 1.5 * u; octx.beginPath(); octx.arc(S.hover.x, S.hover.y, S.brush.size / 2, 0, Math.PI * 2); octx.stroke(); }
   }
   if (S.drag && S.drag.type === 'band' && S.drag.box) {
-    const r = S.drag.box; octx.fillStyle = 'rgba(26,86,255,.12)'; octx.fillRect(r.x, r.y, r.w, r.h);
-    octx.strokeStyle = '#1a56ff'; octx.lineWidth = 1 * u; octx.strokeRect(r.x, r.y, r.w, r.h);
+    const r = S.drag.box; octx.fillStyle = 'rgba(8,116,67,.12)'; octx.fillRect(r.x, r.y, r.w, r.h);
+    octx.strokeStyle = '#087443'; octx.lineWidth = 1 * u; octx.strokeRect(r.x, r.y, r.w, r.h);
   }
   if (S.guides.length) {
     octx.strokeStyle = '#ff3b8d'; octx.lineWidth = 1 * u; octx.setLineDash([5 * u, 4 * u]);
@@ -155,7 +155,7 @@ function drawOverlay() {
     octx.setLineDash([]);
   }
   if (S.drag && S.drag.type === 'create' && S.drag.box) {
-    const b = S.drag.box; octx.strokeStyle = '#1a56ff'; octx.lineWidth = 1.5 * u; octx.strokeRect(b.x, b.y, b.w, b.h);
+    const b = S.drag.box; octx.strokeStyle = '#087443'; octx.lineWidth = 1.5 * u; octx.strokeRect(b.x, b.y, b.w, b.h);
   }
 }
 
@@ -327,7 +327,7 @@ const selScale = () => Math.min(1, 1200 / Math.max(S.doc.w, S.doc.h));
 function blankSel() { const k = selScale(), c = document.createElement('canvas'); c.width = Math.round(S.doc.w * k); c.height = Math.round(S.doc.h * k); return c; }
 function tintSel() {
   if (!S.selection) return;
-  const t = cloneCanvas(S.selection.c), x = t.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(26,86,255,.38)'; x.fillRect(0, 0, t.width, t.height); S.selection.tint = t;
+  const t = cloneCanvas(S.selection.c), x = t.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(8,116,67,.38)'; x.fillRect(0, 0, t.width, t.height); S.selection.tint = t;
 }
 function combineSel(shapeCanvas, op) {
   if (!S.selection || op === 'replace') S.selection = { c: shapeCanvas };
@@ -749,10 +749,10 @@ const gradCss = (g) => `linear-gradient(90deg, ${[...g.stops].sort((a, b) => a.p
 function gradToggle(t, on) {
   const L = layer(), [o, k] = gradHolder(t); if (!o) return;
   if (!on) { delete o[k]; if (k === 'grad') delete o.fill2; return; }
-  if (t === 'bg') o[k] = E.newGrad(S.doc.bg || '#ffffff', '#1a56ff');
+  if (t === 'bg') o[k] = E.newGrad(S.doc.bg || '#ffffff', '#087443');
   else if (t === 'veil') o[k] = { type: 'linear', angle: 90, stops: [{ c: '#000000', a: 0, p: 0 }, { c: '#000000', a: 0.7, p: 1 }] };
-  else if (L && L.type === 'text') o[k] = E.newGrad(L.color || '#111827', '#1a56ff');
-  else o[k] = E.newGrad((L && L.fill) || '#1a56ff', '#06164d');
+  else if (L && L.type === 'text') o[k] = E.newGrad(L.color || '#111827', '#087443');
+  else o[k] = E.newGrad((L && L.fill) || '#087443', '#092d22');
 }
 function angleOf(a, b, rot = 0) { let d = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI - rot; return Math.round(((d % 360) + 360) % 360); }
 function applyPaint(T) {
@@ -1143,7 +1143,7 @@ function endDrag() {
   if (d.type === 'create') {
     const k = S.shapeKind, b = d.box;
     let box = b && (b.w > 12 || b.h > 12) ? b : null;
-    const base = { kind: k, fill: k === 'line' ? '' : '#1a56ff', stroke: k === 'line' ? '#111827' : '', strokeW: k === 'line' ? 8 : 0 };
+    const base = { kind: k, fill: k === 'line' ? '' : '#087443', stroke: k === 'line' ? '#111827' : '', strokeW: k === 'line' ? 8 : 0 };
     let L;
     if (box) L = E.makeLayer('shape', { ...base, x: box.x, y: box.y, w: Math.max(box.w, 12), h: k === 'line' ? 12 : Math.max(box.h, 12) });
     else {
@@ -1260,7 +1260,7 @@ function iconPicker() {
   m.el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-n]'); if (!b) return;
     const s = Math.round(S.doc.w / 5);
-    addLayer(E.makeLayer('icon', { name: b.dataset.n, x: (S.doc.w - s) / 2, y: (S.doc.h - s) / 2, w: s, h: s, color: '#1a56ff' }));
+    addLayer(E.makeLayer('icon', { name: b.dataset.n, x: (S.doc.w - s) / 2, y: (S.doc.h - s) / 2, w: s, h: s, color: '#087443' }));
     setTool('select'); m.close();
   });
 }
