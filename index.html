@@ -22,7 +22,7 @@
   <meta name="twitter:title" content="Kayan Aiki : factures FCFA, scanner PDF, photo d’identité">
   <meta name="twitter:description" content="Boîte à outils gratuite en français : factures et devis en FCFA, scanner de documents en PDF, photo d’identité, CV, PDF, Studio et portfolio. Sur téléphone, au Niger.">
   <meta name="twitter:image" content="https://kayan-aiki.itnetwork-solutions.com/assets/og-kayan-aiki.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://kayan-aiki.itnetwork-solutions.com/#org","name":"Kayan Aiki","url":"https://kayan-aiki.itnetwork-solutions.com/","logo":"https://kayan-aiki.itnetwork-solutions.com/icon-512.png","areaServed":"NE","knowsLanguage":"fr"},{"@type":"WebSite","@id":"https://kayan-aiki.itnetwork-solutions.com/#site","url":"https://kayan-aiki.itnetwork-solutions.com/","name":"Kayan Aiki","inLanguage":"fr","publisher":{"@id":"https://kayan-aiki.itnetwork-solutions.com/#org"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Kayan Aiki est-il gratuit ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Chaque outil propose plusieurs utilisations gratuites par jour, avec ou sans compte. L’offre Pro lève la limite quotidienne ; son prix est affiché sur la page d’accueil."}},{"@type":"Question","name":"Mes fichiers sont-ils envoyés sur Internet ?","acceptedAnswer":{"@type":"Answer","text":"Non. Le scanner, la photo d’identité, la compression, les outils PDF, le Studio et les documents travaillent directement dans votre téléphone ou votre ordinateur. Vos fichiers ne quittent pas votre appareil."}},{"@type":"Question","name":"Comment payer l’abonnement Pro ?","acceptedAnswer":{"@type":"Answer","text":"Par mobile money (iMoney), par transfert direct ou en passant par WhatsApp. Votre accès Pro est activé après réception du paiement."}},{"@type":"Question","name":"Puis-je utiliser Kayan Aiki sans connexion rapide ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Le site est léger, s’installe sur l’écran d’accueil comme une application et la plupart des outils fonctionnent sans envoyer de fichiers lourds."}},{"@type":"Question","name":"Les photos d’identité sont-elles aux bonnes dimensions ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Les formats les plus courants (passeport, visa, carte d’identité) sont proposés avec les dimensions exactes, un fond blanc et une planche prête à imprimer."}}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://kayan-aiki.itnetwork-solutions.com/#org","name":"Kayan Aiki","url":"https://kayan-aiki.itnetwork-solutions.com/","logo":"https://kayan-aiki.itnetwork-solutions.com/icon-512.png","areaServed":"NE","knowsLanguage":"fr"},{"@type":"WebSite","@id":"https://kayan-aiki.itnetwork-solutions.com/#site","url":"https://kayan-aiki.itnetwork-solutions.com/","name":"Kayan Aiki","inLanguage":"fr","publisher":{"@id":"https://kayan-aiki.itnetwork-solutions.com/#org"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Kayan Aiki est-il gratuit ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Chaque outil propose plusieurs utilisations gratuites par jour, avec ou sans compte. L’offre Pro lève la limite quotidienne ; son prix est affiché sur la page d’accueil."}},{"@type":"Question","name":"Mes fichiers sont-ils envoyés sur Internet ?","acceptedAnswer":{"@type":"Answer","text":"Non. Le scanner, la photo d’identité, la compression, les outils PDF, le Studio et les documents travaillent directement dans votre téléphone ou votre ordinateur. Vos fichiers ne quittent pas votre appareil."}},{"@type":"Question","name":"Comment payer l’abonnement Pro ?","acceptedAnswer":{"@type":"Answer","text":"Par mobile money (iMoney), par transfert direct ou en passant par WhatsApp. Votre accès Pro est activé après réception du paiement."}},{"@type":"Question","name":"Comment fonctionne le parrainage ?","acceptedAnswer":{"@type":"Answer","text":"Chaque compte a un lien personnel dans la page Mon compte. Un ami qui s’inscrit avec ce lien reçoit des jours de Pro offerts, et vous recevez des jours de Pro quand il prend son premier abonnement."}},{"@type":"Question","name":"Puis-je utiliser Kayan Aiki sans connexion rapide ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Le site est léger, s’installe sur l’écran d’accueil comme une application et la plupart des outils fonctionnent sans envoyer de fichiers lourds."}},{"@type":"Question","name":"Les photos d’identité sont-elles aux bonnes dimensions ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Les formats les plus courants (passeport, visa, carte d’identité) sont proposés avec les dimensions exactes, un fond blanc et une planche prête à imprimer."}}]}]}</script>
   <!-- seo:end -->
   <meta name="theme-color" content="#087443">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -77,6 +77,16 @@
 
     /* Sections */
     section.s { padding: 5.5rem 0; }
+    /* Parrainage */
+    .ref { background: var(--ink-soft); border-radius: 32px; padding: 3.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
+    .ref h2 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.7rem); letter-spacing: -.035em; line-height: 1.08; font-weight: 800; margin: 0 0 1rem; }
+    .ref p { color: var(--muted); font-size: 1.08rem; max-width: 30em; }
+    .ref ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+    .ref li { background: #fff; border-radius: 18px; padding: 1rem 1.2rem; display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: center; }
+    .ref ol { counter-reset: s; } .ref li .n::before { counter-increment: s; content: counter(s); }
+    .ref li .n { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; display: grid; place-items: center; }
+    .ref li span:last-child { font-weight: 600; }
+    @media (max-width: 860px) { .ref { grid-template-columns: 1fr; padding: 2rem 1.4rem; gap: 1.6rem; } }
     .faq { max-width: 46rem; display: grid; gap: .7rem; }
     .faq details { border: 1px solid var(--rule); border-radius: 14px; padding: .9rem 1.1rem; background: #fff; }
     .faq summary { cursor: pointer; font-weight: 700; }
@@ -290,6 +300,23 @@
     </div>
   </section>
 
+  <section class="s" id="parrainage" data-ref hidden style="padding-top:0">
+    <div class="c">
+      <div class="ref">
+        <div>
+          <h2>Invitez un ami, gagnez du Pro.</h2>
+          <p>Partagez votre lien personnel avec vos proches : chacun y gagne des jours d’abonnement.</p>
+          <p style="margin-top:1.2rem"><a class="btn primary" href="compte/">Récupérer mon lien</a></p>
+        </div>
+        <ol>
+          <li><span class="n"></span><span>Copiez votre lien dans « Mon compte » et envoyez-le sur WhatsApp.</span></li>
+          <li data-ref-invitee-row><span class="n"></span><span>Votre ami s’inscrit avec votre lien et reçoit <b data-ref-invitee></b> de Pro en cadeau.</span></li>
+          <li data-ref-referrer-row><span class="n"></span><span>À son premier abonnement, vous recevez <b data-ref-referrer></b> de Pro.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
   <section class="s" style="padding-top:0">
     <div class="c">
       <ul class="facts">
@@ -307,6 +334,9 @@
         <details><summary>Kayan Aiki est-il gratuit ?</summary><p>Oui. Chaque outil propose plusieurs utilisations gratuites par jour, avec ou sans compte. L’offre Pro (<span data-pro-price>1 000</span> FCFA par mois) lève la limite quotidienne.</p></details>
         <details><summary>Mes fichiers sont-ils envoyés sur Internet ?</summary><p>Non. Le scanner, la photo d’identité, la compression, les outils PDF, le Studio et les documents travaillent directement dans votre téléphone ou votre ordinateur. Vos fichiers ne quittent pas votre appareil.</p></details>
         <details><summary>Comment payer l’abonnement Pro ?</summary><p>Par mobile money (iMoney), par transfert direct ou en passant par WhatsApp au <span data-wa-display>+227 99 73 56 15</span>. Votre accès Pro est activé après réception du paiement.</p></details>
+        <details data-ref hidden><summary>Comment fonctionne le parrainage ?</summary><p>Chaque compte a un lien personnel dans la page « Mon compte ». <span data-ref-invitee-row>Quand un ami s’inscrit avec ce lien, il reçoit <b data-ref-invitee-t></b> de Pro en cadeau.</span> <span data-ref-referrer-row>Quand il prend son premier abonnement, vous recevez <b data-ref-referrer-t></b> de Pro, ajoutés à votre abonnement actuel.</span></p></details>
+        <details data-ref hidden><summary>Le parrainage est-il limité ?</summary><p>Il n’y a pas de limite au nombre d’amis invités. Le lien ne fonctionne que pour un nouveau compte créé depuis moins de trois jours, une seule fois par personne, et pas pour son propre lien. La récompense du parrain est versée une fois par ami, au premier paiement.</p></details>
+        <details data-ref hidden><summary>Comment retrouver mon lien d’invitation ?</summary><p>Connectez-vous, ouvrez « Mon compte » et cherchez la carte « Inviter des amis ». Vous y voyez aussi combien d’amis se sont inscrits et combien de jours vous avez gagnés.</p></details>
         <details><summary>Puis-je utiliser Kayan Aiki sans connexion rapide ?</summary><p>Oui. Le site est léger, s’installe sur l’écran d’accueil comme une application et la plupart des outils fonctionnent sans envoyer de fichiers lourds.</p></details>
         <details><summary>Les photos d’identité sont-elles aux bonnes dimensions ?</summary><p>Oui. Les formats les plus courants (passeport, visa, carte d’identité) sont proposés avec les dimensions exactes, un fond blanc et une planche prête à imprimer.</p></details>
       </div>
