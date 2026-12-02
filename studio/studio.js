@@ -773,6 +773,7 @@ function frameBlock(L) {
     h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="unframe">Défaire le cadre</button>${L.comp && L.master ? `<button class="st-btn" data-act="updcomp" data-v="${L.comp}">Mettre à jour (${LY.instancesOf(S.doc, L.comp).length})</button>` : L.comp ? '<button class="st-btn" data-act="detach">Détacher</button>' : '<button class="st-btn" data-act="mkcomp">Créer un composant</button>'}</div>`;
   } else h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="wrapframe">${icon('frame')}Dans un cadre</button>${L.parent ? '<button class="st-btn" data-act="unparent">Sortir du cadre</button>' : '<span></span>'}</div>`;
   if (isInst && !L.frame) h += '<p class="small muted" style="margin-top:.5rem">Ce calque fait partie d’une instance : modifiez le composant d’origine puis mettez à jour pour répercuter les changements.</p>';
+  h += `<button class="st-btn" data-act="exportsel" style="width:100%;margin-top:.7rem">${icon('download')}Exporter cet élément en PNG</button>`;
   h += `${sectionTitle('Code CSS de cet élément')}<textarea readonly rows="6" class="st-code" id="css-out">${esc(cssFor(S.doc, L))}</textarea><button class="st-btn" data-act="copycss" style="margin-top:.4rem">Copier le CSS</button>`;
   return h;
 }
@@ -794,13 +795,21 @@ function placeTree(tree) {
   setSel([r.id]); S.tab = 'props'; commit(); renderPanel(); invalidate();
   E.prepare(S.doc, invalidate).then(() => { LY.reflow(S.doc); if (S.hi === S.hist.length - 1) S.hist[S.hi] = snap(); invalidate(); });
 }
+async function exportSelection() {
+  const ls = wd(sels()); if (!ls.length) return;
+  const b = unionBox(ls), d = { w: Math.ceil(b.w), h: Math.ceil(b.h), bg: '', layers: ls.map((l) => ({ ...JSON.parse(JSON.stringify(l)), x: l.x - b.x, y: l.y - b.y })) };
+  const k = Math.min(2, Math.sqrt(16e6 / (d.w * d.h))), c = document.createElement('canvas'); c.width = Math.round(d.w * k); c.height = Math.round(d.h * k);
+  await E.prepare(d, () => {}); E.renderDoc(c.getContext('2d'), d, { px: k, assets: S.assets, onAsset: () => {} });
+  if (!(await consumeUse(TOOL))) return;
+  downloadBlob(await toBlob(c, 'image/png'), `${(E.layerName(sels()[0]) || 'element').replace(/[^\w-]+/g, '-')}.png`);
+}
 function codeModal() {
   const d = S.doc; let mode = 'css', embed = true, view = 'code';
   const m = modal(`<h2>Code de la maquette</h2>
     <p class="ka-small">HTML et CSS prêts à copier. Les cadres à mise en page automatique deviennent des blocs flex, les autres éléments sont positionnés précisément.</p>
     <div class="tpl-cats" id="cm-mode"><button class="on" data-m="css">HTML + CSS</button><button data-m="bootstrap">Bootstrap 5</button><button data-m="tailwind">Tailwind CSS</button></div>
     <div class="row" style="margin:.4rem 0"><label class="inline"><input type="checkbox" id="cm-embed" checked>Intégrer les images dans le fichier</label>
-      <span style="flex:1"></span><button class="st-btn" id="cm-view">Voir l’aperçu</button></div>
+      <span style="flex:1"></span><span id="cm-dev" class="row" style="gap:.3rem"><button class="st-btn" data-w="390px">Mobile</button><button class="st-btn" data-w="768px">Tablette</button><button class="st-btn" data-w="100%">Bureau</button></span><button class="st-btn" id="cm-view">Voir l’aperçu</button></div>
     <textarea readonly id="cm-code" class="st-code" rows="16" style="width:100%"></textarea>
     <iframe id="cm-prev" title="Aperçu" hidden style="width:100%;height:420px;border:1px solid var(--rule);border-radius:12px;background:#fff"></iframe>
     <div class="row" style="margin-top:.8rem"><button class="btn primary" id="cm-copy">Copier le code</button><button class="btn" id="cm-dl">Télécharger le fichier .html</button></div>
@@ -814,6 +823,7 @@ function codeModal() {
     $('#cm-msg', m.el).textContent = note;
   };
   $('#cm-mode', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#cm-mode', m.el).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); run(); });
+  $('#cm-dev', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (!b) return; const f = $('#cm-prev', m.el); f.style.width = b.dataset.w; if (view === 'code') $('#cm-view', m.el).click(); });
   $('#cm-embed', m.el).onchange = (e) => { embed = e.target.checked; run(); };
   $('#cm-view', m.el).onclick = () => { view = view === 'code' ? 'prev' : 'code'; $('#cm-code', m.el).hidden = view !== 'code'; $('#cm-prev', m.el).hidden = view === 'code'; $('#cm-view', m.el).textContent = view === 'code' ? 'Voir l’aperçu' : 'Voir le code'; };
   $('#cm-copy', m.el).onclick = async () => { if (!(await consumeUse(TOOL))) return; try { await navigator.clipboard.writeText(out.html); toast('Code copié.'); } catch { const t = $('#cm-code', m.el); t.hidden = false; t.select(); toast('Sélectionnez puis copiez le code.', true); } };
@@ -969,6 +979,7 @@ panel.addEventListener('click', (e) => {
     if (act === 'updcomp') { const n = LY.updateInstances(S.doc, v); commit(); renderPanel(); invalidate(); toast(n ? `${n} instance(s) mise(s) à jour.` : 'Aucune instance à mettre à jour.'); return; }
     if (act === 'framepreset') { const sz = E.PAGE_SIZES.find((x) => x.id === v); const F = E.makeLayer('shape', { kind: 'rect', fill: '#ffffff', stroke: '#dde3dc', strokeW: 1, frame: true, x: 40, y: 40, w: sz.w, h: sz.h, name: sz.label }); S.doc.layers.push(F); setTool('select'); setSel([F.id]); commit(); renderPanel(); invalidate(); return; }
     if (act === 'wrapframe' && S.ids.length) { const f = LY.wrapInFrame(S.doc, sels()); setSel([f.id]); commit(); renderPanel(); invalidate(); return; }
+    if (act === 'exportsel') { exportSelection(); return; }
     if (act === 'copycss') { const t = $('#css-out'); if (t) { t.select(); try { navigator.clipboard.writeText(t.value); toast('CSS copié.'); } catch { /* sélection faite */ } } return; }
     if (act === 'selmode') { S.selMode = v; renderPanel(); return; }
     if (act === 'wandcontig') { S.wandContig = a.checked; return; }

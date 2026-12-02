@@ -15,12 +15,13 @@
 </head>
 <body>
   <main class="wrap">
-    <h1>Compresser un PDF ou une vidéo</h1>
+    <h1>Compresser un PDF, une image ou une vidéo</h1>
     <p class="lead">Faites passer un PDF sous la taille exigée par une plateforme, ou allégez une vidéo pour l’envoyer sur WhatsApp.</p>
     <p class="privacy"><span data-icon="lock"></span>Vos fichiers restent sur votre appareil : rien n’est envoyé sur Internet.</p>
 
     <div class="tabs" role="tablist">
       <button type="button" class="active" data-tab="pdf"><span data-icon="file"></span>PDF</button>
+      <button type="button" data-tab="img"><span data-icon="image"></span>Images</button>
       <button type="button" data-tab="video"><span data-icon="video"></span>Vidéo</button>
     </div>
 
@@ -54,6 +55,33 @@
           <button class="btn primary big" id="pdf-go" type="button">Compresser le PDF</button>
         </div>
         <p class="note">Les pages sont converties en images : le texte ne sera plus sélectionnable. C’est idéal pour les documents scannés et les dossiers à déposer en ligne.</p>
+      </div>
+    </section>
+
+    <!-- Images -->
+    <section id="tab-img" hidden>
+      <div class="drop" id="img-drop">
+        <div class="drop-icon" data-icon="image"></div>
+        <label class="btn primary big">Choisir des images<input id="img-file" type="file" accept="image/*" multiple hidden></label>
+        <div class="small muted">JPG, PNG ou WebP, plusieurs à la fois</div>
+      </div>
+      <div class="card" id="img-panel" hidden style="margin-top:1rem">
+        <p id="img-info"></p>
+        <div class="grid2">
+          <label>Poids visé par image
+            <select id="img-target"><option value="0.5">Moins de 500 Ko</option><option value="0.2">Moins de 200 Ko</option><option value="1">Moins de 1 Mo</option><option value="0.1">Moins de 100 Ko</option><option value="0">Qualité équilibrée</option></select>
+          </label>
+          <label>Taille maximale
+            <select id="img-dim"><option value="1600">1600 px (écran)</option><option value="1200">1200 px</option><option value="800">800 px (petit)</option><option value="2400">2400 px (impression)</option><option value="0">Garder la taille</option></select>
+          </label>
+        </div>
+        <label>Format<select id="img-fmt"><option value="image/jpeg">JPG (le plus compatible)</option><option value="image/webp">WebP (plus léger)</option></select></label>
+        <p class="small muted" id="img-status"></p>
+        <div id="img-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn" id="img-all" type="button" hidden><span data-icon="download"></span>Tout télécharger</button>
+          <button class="btn primary big" id="img-go" type="button">Compresser les images</button>
+        </div>
       </div>
     </section>
 

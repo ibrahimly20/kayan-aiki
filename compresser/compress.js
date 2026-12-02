@@ -18,8 +18,9 @@ const $ = (s) => document.querySelector(s);
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   $('#tab-pdf').hidden = b.dataset.tab !== 'pdf';
+  $('#tab-img').hidden = b.dataset.tab !== 'img';
   $('#tab-video').hidden = b.dataset.tab !== 'video';
-  setHeaderTool(b.dataset.tab);
+  setHeaderTool(b.dataset.tab === 'img' ? 'pdf' : b.dataset.tab);
 }));
 
 function bindDrop(zone, onFile) {
@@ -298,3 +299,58 @@ $('#vid-stop').addEventListener('click', () => {
   job.cancel?.();
 });
 $('#vid-share').addEventListener('click', () => vidOut && shareFile(vidOut, vidOut.name));
+
+
+// ---------- Images ----------
+let imgFiles = [], imgOut = [];
+function setImages(files) {
+  imgFiles = [...files].filter((f) => f.type.startsWith('image/')); imgOut = [];
+  if (!imgFiles.length) return toast('Choisissez des images (JPG, PNG ou WebP).', true);
+  $('#img-panel').hidden = false; $('#img-result').hidden = true; $('#img-all').hidden = true; $('#img-status').textContent = '';
+  const total = imgFiles.reduce((a, f) => a + f.size, 0);
+  $('#img-info').textContent = `${imgFiles.length} image${imgFiles.length > 1 ? 's' : ''}, ${formatBytes(total)} au total.`;
+}
+$('#img-file').addEventListener('change', (e) => setImages(e.target.files));
+bindDrop($('#img-drop'), () => {});
+$('#img-drop').addEventListener('drop', (e) => setImages(e.dataTransfer.files));
+const toBlobQ = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+async function squeeze(file, maxDim, type, targetBytes) {
+  const bmp = await createImageBitmap(file);
+  const k = maxDim && Math.max(bmp.width, bmp.height) > maxDim ? maxDim / Math.max(bmp.width, bmp.height) : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  if (!targetBytes) return { blob: await toBlobQ(c, type, 0.8), w: c.width, h: c.height };
+  let lo = 0.3, hi = 0.92, best = await toBlobQ(c, type, lo);
+  if (best.size > targetBytes) { // trop lourd même à qualité basse : on réduit les dimensions
+    let s = 0.85, cur = c;
+    while (best.size > targetBytes && s > 0.3) {
+      const t = document.createElement('canvas'); t.width = Math.round(c.width * s); t.height = Math.round(c.height * s); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+      best = await toBlobQ(t, type, 0.6); cur = t; s -= 0.15;
+    }
+    return { blob: best, w: cur.width, h: cur.height };
+  }
+  for (let i = 0; i < 6; i++) { const q = (lo + hi) / 2, b = await toBlobQ(c, type, q); if (b.size <= targetBytes) { best = b; lo = q; } else hi = q; }
+  return { blob: best, w: c.width, h: c.height };
+}
+const extOf = (type) => (type === 'image/webp' ? 'webp' : 'jpg');
+$('#img-go').addEventListener('click', async () => {
+  if (!imgFiles.length) return;
+  if (!(await consumeUse('pdf'))) return;
+  const btn = $('#img-go'), status = $('#img-status'), res = $('#img-result');
+  btn.disabled = true; imgOut = [];
+  const target = Number($('#img-target').value) * MB, dim = Number($('#img-dim').value), type = $('#img-fmt').value;
+  try {
+    for (let i = 0; i < imgFiles.length; i++) {
+      status.textContent = `Image ${i + 1} sur ${imgFiles.length}…`;
+      const f = imgFiles[i], r = await squeeze(f, dim, type, target);
+      imgOut.push({ name: `${f.name.replace(/\.[^.]+$/, '')}-leger.${extOf(type)}`, blob: r.blob, before: f.size, w: r.w, h: r.h });
+    }
+    status.textContent = '';
+    res.hidden = false; res.classList.remove('neutral');
+    res.innerHTML = imgOut.map((o, i) => `<div class="row" style="justify-content:space-between;gap:.6rem;padding:.35rem 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.name}</span><span class="small muted">${formatBytes(o.before)} → <b>${formatBytes(o.blob.size)}</b></span><button class="btn sm" data-i="${i}" type="button">${icon('download')}</button></div>`).join('');
+    $('#img-all').hidden = imgOut.length < 2;
+  } catch (e) { console.error(e); status.textContent = 'Une image n’a pas pu être lue. Essayez avec un autre fichier.'; }
+  btn.disabled = false;
+});
+$('#img-result').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const o = imgOut[Number(b.dataset.i)]; downloadBlob(o.blob, o.name); } });
+$('#img-all').addEventListener('click', () => imgOut.forEach((o, i) => setTimeout(() => downloadBlob(o.blob, o.name), i * 350)));

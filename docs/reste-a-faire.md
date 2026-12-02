@@ -1,6 +1,6 @@
 # Reste à faire
 
-État au 1er décembre 2026. Les cases cochées sont faites et vérifiées.
+État au 2 décembre 2026. Les cases cochées sont faites et vérifiées.
 
 ## Déjà fait et vérifié
 - [x] Portail, en-tête commun, fenêtre « Passer Pro », compte unique pour tous les outils
@@ -10,6 +10,9 @@
 - [x] Calculs de compression PDF et vidéo (tests unitaires)
 - [x] Facturo intégré au portail, administration commune
 - [x] Quota des outils compté côté serveur (testé sur PostgreSQL et dans Chrome)
+- [x] Charte graphique Kayan Aiki (logo, vert #087443, jaune #F5A900, vert forêt #123C2D), icônes PNG du manifest
+- [x] Studio : calques, groupes, masques, dégradés, pot de peinture, sélections, modes de fusion, cadres, mise en page automatique, composants, bibliothèque UI, export de code (HTML + CSS, Bootstrap, Tailwind)
+- [x] Compression d'images, pages légales (CGU, confidentialité), export CSV de Facturo
 
 ## 1. Mise en service (bloquant)
 - [ ] Créer le projet Supabase, exécuter `supabase/schema.sql`, renseigner `shared/config.js`

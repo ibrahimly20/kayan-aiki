@@ -313,7 +313,7 @@ async function renderList(kind) {
   app.innerHTML = `
     <div class="page-head">
       <h1>${isF ? 'Factures' : 'Devis'}</h1>
-      <a class="btn primary" href="#/nouveau?kind=${kind}">+ ${isF ? 'Nouvelle facture' : 'Nouveau devis'}</a>
+      <div class="row"><button class="btn" id="csv-btn" type="button">Exporter en CSV</button><a class="btn primary" href="#/nouveau?kind=${kind}">+ ${isF ? 'Nouvelle facture' : 'Nouveau devis'}</a></div>
     </div>
     <div class="card">
       <input id="q" type="search" placeholder="Rechercher un numéro ou un client…">
@@ -326,6 +326,21 @@ async function renderList(kind) {
   };
   $('#q').addEventListener('input', draw);
   draw();
+  $('#csv-btn').addEventListener('click', () => exportCsv(docs, isF ? 'factures' : 'devis'));
+}
+
+/** Exporte la liste en CSV (séparateur point-virgule, lisible dans Excel en français). */
+function exportCsv(docs, name) {
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['Numéro', 'Client', 'Date', 'Échéance', 'Montant (FCFA)', 'Payé (FCFA)', 'Reste (FCFA)', 'Statut']];
+  for (const d of docs) {
+    const paid = sumPaid(d), st = statusOf(d, paid);
+    rows.push([d.number, d.clients?.name || '', d.issue_date || '', d.due_date || '', Number(d.total) || 0, paid, Math.max(0, (Number(d.total) || 0) - paid), st.label]);
+  }
+  const csv = `\ufeff${rows.map((r) => r.map(cell).join(';')).join('\r\n')}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${name}-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 // ---------- Éditeur ----------

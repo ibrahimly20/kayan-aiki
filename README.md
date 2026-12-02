@@ -9,7 +9,7 @@ Portail d'outils simples, en français, pensés pour le Niger et l'Afrique franc
 | **Photo d'identité** : formats officiels, fond blanc automatique, planche 10×15 | `photo-identite/` | 100 % dans le navigateur |
 | **Compresser** : PDF sous une taille cible, vidéo légère pour WhatsApp | `compresser/` | 100 % dans le navigateur |
 | **Outils PDF** : fusionner PDF et photos, garder des pages, pivoter, séparer en plusieurs fichiers (ZIP) | `pdf/` | 100 % dans le navigateur |
-| **Studio** : affiches, flyers, cartes de visite, retouche photo (calques, texte, formes, filtres, suppression du fond, modèles, export PNG/JPG/PDF) | `studio/` | 100 % dans le navigateur, projets enregistrés sur l'appareil |
+| **Studio** : éditeur façon Canva, Photoshop et Figma — modèles par catégories, calques, groupes, masques, dégradés, sélections, cadres à mise en page automatique, composants, bibliothèque d'interface, export PNG/JPG/PDF et code HTML + CSS, Bootstrap ou Tailwind | `studio/` | 100 % dans le navigateur, projets enregistrés sur l'appareil |
 
 Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration).
 
