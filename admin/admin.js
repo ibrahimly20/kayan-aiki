@@ -60,7 +60,7 @@ function bars(data, { w = 560, h = 150, fmtV = (v) => v, color = '#087443' } = {
 }
 
 const TABS = [
-  ['over', 'Vue d’ensemble', 'grid'], ['users', 'Utilisateurs', 'user'], ['pay', 'Paiements', 'card'],
+  ['over', 'Vue d’ensemble', 'grid'], ['users', 'Utilisateurs', 'user'], ['pay', 'Paiements', 'card'], ['caisse', 'Caisse', 'bag'],
   ['serv', 'Services', 'sliders'], ['set', 'Réglages', 'pencil'], ['log', 'Journal', 'clock'], ['adm', 'Administrateurs', 'lock'],
 ];
 let activeTab = 'over';
@@ -127,6 +127,7 @@ async function render() {
         ${stat('Nouveaux (30 j)', stats.new_users_30d)}
         ${stat('Abonnés Pro', stats.pro, 'good')}
         ${stat('Conversion en Pro', `${ov.conversion} %`)}
+        ${stat('Commerçants actifs (Caisse, 30 j)', ov.caisse_merchants ?? 0)}
         ${stat('Parrainages (abonnés)', `${ov.referrals ?? 0} (${ov.referrals_rewarded ?? 0})`)}
         ${stat('Pro expirant sous 7 j', stats.pro_expiring, stats.pro_expiring ? 'warn' : '')}
         ${stat('Comptes suspendus', stats.suspended ?? 0)}
@@ -145,7 +146,7 @@ async function render() {
           <thead><tr><th>Outil</th><th class="num">Aujourd’hui</th><th class="num">7 jours</th><th class="num">30 jours</th><th class="num">Utilisateurs (30 j)</th></tr></thead>
           <tbody>${toolStats.map((r) => `<tr><td>${TOOL_LABEL[r.tool] || esc(r.tool)}</td><td class="num">${r.today}</td><td class="num">${r.days7}</td><td class="num">${r.days30}</td><td class="num">${r.users30}</td></tr>`).join('')}</tbody>
         </table></div>
-        <p class="note">Les essais sans compte et la Caisse (données gardées sur l’appareil) ne sont pas comptés ici.</p>
+        <p class="note">Les essais sans compte ne sont pas comptés ici. La Caisse a son propre onglet.</p>
       </section>
     </div>
 
@@ -178,6 +179,8 @@ async function render() {
         <p class="note">Les paiements directs reçus sur WhatsApp s’enregistrent avec « Activer Pro » dans l’onglet Utilisateurs : ils apparaissent ici et comptent dans les revenus.</p>
       </section>
     </div>
+
+    <div id="p-caisse" hidden><section class="card"><h2>Caisse et stock</h2><div id="caissebox" class="muted">Chargement…</div></section></div>
 
     <div id="p-serv" hidden>
       <section class="card">
@@ -224,6 +227,7 @@ async function render() {
     activeTab = k;
     document.querySelectorAll('.adm-nav [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === k));
     for (const [id] of TABS) { const el = $(`#p-${id}`); if (el) el.hidden = id !== k; }
+    if (k === 'caisse' && !loaded.caisse) { loaded.caisse = 1; loadCaisse(); }
     if (k === 'log' && !loaded.log) { loaded.log = 1; loadLog(); }
     if (k === 'adm' && !loaded.adm) { loaded.adm = 1; loadAdmins(); }
   };
@@ -364,6 +368,30 @@ async function render() {
     must(await sb.from('app_settings').update(patch).eq('id', 1));
     await logEvent('réglages', null, `prix=${patch.pro_monthly_price}; docs/mois=${patch.free_monthly_docs}; outils/jour=${patch.free_daily_tool_uses}`);
     toast('Réglages enregistrés.');
+  }));
+
+  // ----- caisse -----
+  let caisseRows = [];
+  async function loadCaisse() {
+    const c = must(await sb.rpc('admin_caisse_overview'));
+    caisseRows = c.rows;
+    $('#caissebox').innerHTML = `<div class="stats">${stat('Commerçants', c.merchants)}${stat('Actifs (30 j)', c.active30)}${stat('Ventes (30 j)', c.sales30)}${stat('Volume encaissé (30 j)', money(c.volume30))}${stat('Produits enregistrés', c.products)}</div>
+      <div class="row" style="margin-bottom:.6rem"><input id="cq" type="search" placeholder="Rechercher un e-mail ou une boutique…" style="flex:1;min-width:220px;margin:0"><button class="btn" id="c-csv" type="button">Exporter CSV</button></div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Commerçant</th><th class="num">Produits</th><th class="num">Ventes 30 j</th><th class="num">Encaissé 30 j</th><th class="num">Dépenses 30 j</th><th class="num">Crédits ouverts</th><th>Dernière vente</th><th></th></tr></thead><tbody id="ctb"></tbody></table></div>
+      <p class="note">Vous voyez des totaux par commerçant, pas le détail des tickets ni les noms de leurs clients. Pour couper la Caisse à tout le monde, utilisez l’onglet Services.</p>`;
+    const draw2 = () => {
+      const q = $('#cq').value.trim().toLowerCase();
+      const rows = caisseRows.filter((r) => !q || `${r.email} ${r.shop}`.toLowerCase().includes(q));
+      $('#ctb').innerHTML = rows.length ? rows.map((r) => `<tr><td><b>${esc(r.shop || '—')}</b><br><span class="small muted">${esc(r.email)}</span></td><td class="num">${r.products}</td><td class="num">${r.sales30}</td><td class="num">${fmt(r.revenue30)}</td><td class="num">${fmt(r.expenses30)}</td><td class="num">${fmt(r.credit_open)}</td><td class="small">${r.last_sale ? fmtDate(r.last_sale) : '—'}</td><td class="num"><button class="btn sm danger" data-purge="${r.user_id}" data-mail="${esc(r.email)}" type="button">Effacer</button></td></tr>`).join('') : '<tr><td colspan="8" class="muted">Aucun commerçant.</td></tr>';
+    };
+    $('#cq').addEventListener('input', draw2); draw2();
+    $('#c-csv').addEventListener('click', () => csvDownload('caisse', ['E-mail', 'Boutique', 'Produits', 'Ventes 30 j', 'Encaissé 30 j', 'Dépenses 30 j', 'Crédits ouverts', 'Dernière vente', 'Ventes totales'],
+      caisseRows.map((r) => [r.email, r.shop, r.products, r.sales30, r.revenue30, r.expenses30, r.credit_open, r.last_sale ? fmtDate(r.last_sale) : '', r.sales_total])));
+  }
+  $('#p-caisse').addEventListener('click', safe(async (e) => {
+    const b = e.target.closest('[data-purge]'); if (!b) return;
+    if (!confirm(`Effacer définitivement toutes les données de caisse de ${b.dataset.mail} (produits, ventes, dépenses) ? Cette action est irréversible.`)) return;
+    must(await sb.rpc('admin_caisse_purge', { p_user: b.dataset.purge })); toast('Données effacées.'); loadCaisse();
   }));
 
   // ----- journal et administrateurs -----

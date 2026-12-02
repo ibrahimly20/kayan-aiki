@@ -698,6 +698,7 @@ begin
     'payments_open',   (select count(*) from pro_payments where status in ('initiated','pending') and created_at >= now() - interval '2 days'),
     'mrr', v_pro * coalesce(v_price, 0),
     'conversion', case when v_users > 0 then round(v_pro::numeric * 100 / v_users, 1) else 0 end,
+    'caisse_merchants', (select count(distinct user_id) from caisse_sales where created_at >= now() - interval '30 days'),
     'referrals', (select count(*) from referrals),
     'referrals_rewarded', (select count(*) from referrals where rewarded_at is not null),
     'uses_today', (select coalesce(sum(count), 0) from tool_usage where day = local_today()),
@@ -862,4 +863,199 @@ revoke all on function public.my_referral() from public, anon;
 revoke all on function public.claim_referral(text) from public, anon;
 grant execute on function public.my_referral() to authenticated;
 grant execute on function public.claim_referral(text) to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- Caisse et stock : données enregistrées sur le compte (synchronisées
+-- entre appareils). Chaque utilisateur ne voit que ses propres lignes.
+-- =====================================================================
+
+create table if not exists public.caisse_shops (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  name text not null default '' check (length(name) <= 120),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.caisse_products (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (length(name) between 1 and 120),
+  price int not null default 0 check (price >= 0),
+  cost int not null default 0 check (cost >= 0),
+  stock int not null default 0 check (stock >= 0),
+  min_stock int not null default 0 check (min_stock >= 0),
+  track boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists caisse_products_user_idx on public.caisse_products(user_id);
+create table if not exists public.caisse_sales (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  total int not null check (total >= 0),
+  mode text not null check (mode in ('cash','mobile','credit')),
+  client text not null default '' check (length(client) <= 120),
+  paid boolean not null default true,
+  paid_at timestamptz,
+  lines jsonb not null default '[]'
+);
+create index if not exists caisse_sales_user_idx on public.caisse_sales(user_id, created_at desc);
+create table if not exists public.caisse_expenses (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  spent_at timestamptz not null default now(),
+  label text not null check (length(label) between 1 and 160),
+  amount int not null check (amount > 0)
+);
+create index if not exists caisse_expenses_user_idx on public.caisse_expenses(user_id, spent_at desc);
+
+alter table public.caisse_shops    enable row level security;
+alter table public.caisse_products enable row level security;
+alter table public.caisse_sales    enable row level security;
+alter table public.caisse_expenses enable row level security;
+drop policy if exists caisse_shops_own on public.caisse_shops;
+create policy caisse_shops_own on public.caisse_shops for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists caisse_products_own on public.caisse_products;
+create policy caisse_products_own on public.caisse_products for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists caisse_sales_own on public.caisse_sales;
+create policy caisse_sales_own on public.caisse_sales for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists caisse_expenses_own on public.caisse_expenses;
+create policy caisse_expenses_own on public.caisse_expenses for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- Service fermé ou compte suspendu : plus d'écriture
+create or replace function public.caisse_check(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  v := service_blocked('caisse');
+  if v is not null and not is_admin() then raise exception 'Ce service est momentanément indisponible.'; end if;
+  if exists (select 1 from accounts where user_id = p_user and suspended) then
+    raise exception 'Compte suspendu. Contactez le support.';
+  end if;
+end $$;
+create or replace function public.caisse_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform caisse_check(new.user_id);
+  return new;
+end $$;
+drop trigger if exists caisse_products_guard on public.caisse_products;
+create trigger caisse_products_guard before insert or update on public.caisse_products for each row execute function public.caisse_guard();
+drop trigger if exists caisse_sales_guard on public.caisse_sales;
+create trigger caisse_sales_guard before insert or update on public.caisse_sales for each row execute function public.caisse_guard();
+drop trigger if exists caisse_expenses_guard on public.caisse_expenses;
+create trigger caisse_expenses_guard before insert or update on public.caisse_expenses for each row execute function public.caisse_guard();
+
+-- Vente atomique : prix et stock vérifiés côté serveur, impossible de vendre plus que le stock
+create or replace function public.caisse_record_sale(p_lines jsonb, p_mode text, p_client text)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_total int := 0;
+  v_lines jsonb := '[]'::jsonb;
+  l record;
+  p caisse_products;
+  v_id uuid;
+  v_at timestamptz;
+begin
+  if v_uid is null then raise exception 'Connexion requise'; end if;
+  perform caisse_check(v_uid);
+  if p_mode not in ('cash','mobile','credit') then raise exception 'Mode de paiement invalide'; end if;
+  if p_mode = 'credit' and btrim(coalesce(p_client, '')) = '' then raise exception 'Nom du client obligatoire pour un crédit'; end if;
+  for l in select (e->>'pid')::uuid as pid, (e->>'qty')::int as qty from jsonb_array_elements(p_lines) e loop
+    if l.qty is null or l.qty <= 0 then raise exception 'Quantité invalide'; end if;
+    select * into p from caisse_products where id = l.pid and user_id = v_uid for update;
+    if not found then raise exception 'Produit introuvable'; end if;
+    if p.track and p.stock < l.qty then raise exception 'Stock insuffisant pour %', p.name; end if;
+    if p.track then update caisse_products set stock = stock - l.qty where id = p.id; end if;
+    v_total := v_total + p.price * l.qty;
+    v_lines := v_lines || jsonb_build_object('pid', p.id, 'name', p.name, 'price', p.price, 'cost', p.cost, 'qty', l.qty);
+  end loop;
+  if jsonb_array_length(v_lines) = 0 then raise exception 'Ticket vide'; end if;
+  insert into caisse_sales (user_id, total, mode, client, paid, paid_at, lines)
+  values (v_uid, v_total, p_mode, left(btrim(coalesce(p_client, '')), 120), p_mode <> 'credit',
+          case when p_mode <> 'credit' then now() end, v_lines)
+  returning id, created_at into v_id, v_at;
+  return json_build_object('id', v_id, 't', v_at, 'total', v_total, 'lines', v_lines,
+    'stock', (select coalesce(json_object_agg(id::text, stock), '{}'::json) from caisse_products
+              where user_id = v_uid and id in (select (e->>'pid')::uuid from jsonb_array_elements(p_lines) e)));
+end $$;
+
+create or replace function public.caisse_adjust_stock(p_id uuid, p_delta int)
+returns int language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  perform caisse_check(auth.uid());
+  update caisse_products set stock = greatest(0, stock + p_delta) where id = p_id and user_id = auth.uid() returning stock into v;
+  if v is null then raise exception 'Produit introuvable'; end if;
+  return v;
+end $$;
+
+-- Efface les données de caisse de l'utilisateur connecté (utilisé avant une restauration)
+create or replace function public.caisse_wipe()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  delete from caisse_sales where user_id = auth.uid();
+  delete from caisse_expenses where user_id = auth.uid();
+  delete from caisse_products where user_id = auth.uid();
+end $$;
+
+-- Administration : vue agrégée par commerçant (jamais les noms des clients ni le détail des tickets)
+create or replace function public.admin_caisse_overview()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v_rows json;
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  select coalesce(json_agg(r order by r.revenue30 desc, r.products desc), '[]'::json) into v_rows from (
+    select u.id as user_id, u.email::text as email, coalesce(sh.name, '') as shop,
+      (select count(*) from caisse_products p where p.user_id = u.id) as products,
+      (select count(*) from caisse_sales s where s.user_id = u.id and s.created_at >= now() - interval '30 days') as sales30,
+      (select coalesce(sum(s.total), 0) from caisse_sales s where s.user_id = u.id and s.created_at >= now() - interval '30 days') as revenue30,
+      (select coalesce(sum(x.amount), 0) from caisse_expenses x where x.user_id = u.id and x.spent_at >= now() - interval '30 days') as expenses30,
+      (select coalesce(sum(s.total), 0) from caisse_sales s where s.user_id = u.id and not s.paid) as credit_open,
+      (select max(s.created_at) from caisse_sales s where s.user_id = u.id) as last_sale,
+      (select count(*) from caisse_sales s where s.user_id = u.id) as sales_total
+    from auth.users u
+    left join caisse_shops sh on sh.user_id = u.id
+    where exists (select 1 from caisse_products p where p.user_id = u.id)
+       or exists (select 1 from caisse_sales s where s.user_id = u.id)
+       or exists (select 1 from caisse_expenses x where x.user_id = u.id)
+  ) r;
+  return json_build_object(
+    'merchants', (select count(*) from (select user_id from caisse_products union select user_id from caisse_sales union select user_id from caisse_expenses) m),
+    'active30', (select count(distinct user_id) from caisse_sales where created_at >= now() - interval '30 days'),
+    'sales30', (select count(*) from caisse_sales where created_at >= now() - interval '30 days'),
+    'volume30', (select coalesce(sum(total), 0) from caisse_sales where created_at >= now() - interval '30 days'),
+    'products', (select count(*) from caisse_products),
+    'rows', v_rows);
+end $$;
+
+create or replace function public.admin_caisse_purge(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  perform admin_log_event('caisse purgée', (select email::text from auth.users where id = p_user), null);
+  delete from caisse_sales where user_id = p_user;
+  delete from caisse_expenses where user_id = p_user;
+  delete from caisse_products where user_id = p_user;
+  delete from caisse_shops where user_id = p_user;
+end $$;
+
+revoke all on function public.caisse_check(uuid) from public, anon, authenticated;
+revoke all on function public.caisse_record_sale(jsonb, text, text) from public, anon;
+revoke all on function public.caisse_adjust_stock(uuid, int) from public, anon;
+revoke all on function public.caisse_wipe() from public, anon;
+revoke all on function public.admin_caisse_overview() from public, anon;
+revoke all on function public.admin_caisse_purge(uuid) from public, anon;
+grant execute on function public.caisse_record_sale(jsonb, text, text) to authenticated;
+grant execute on function public.caisse_adjust_stock(uuid, int) to authenticated;
+grant execute on function public.caisse_wipe() to authenticated;
+grant execute on function public.admin_caisse_overview() to authenticated;
+grant execute on function public.admin_caisse_purge(uuid) to authenticated;
 notify pgrst, 'reload schema';
