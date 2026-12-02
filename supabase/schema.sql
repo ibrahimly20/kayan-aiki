@@ -342,6 +342,7 @@ begin
       plan_until = case when accounts.plan = 'pro' and accounts.plan_until is null then null else excluded.plan_until end,
       updated_at = now();
     update pro_payments set applied = true, applied_at = now() where id = r.id;
+    perform grant_referral_reward(r.user_id);
     return json_build_object('ok', true, 'status', 'succeeded', 'applied', true, 'plan_until', v_until);
   end if;
 
@@ -656,6 +657,7 @@ begin
   values (p_user, 'MAN-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 20)), p_months,
           greatest(coalesce(p_amount, 0), 1), 'succeeded', greatest(coalesce(p_amount, 0), 0),
           coalesce(nullif(p_method, ''), 'Direct'), nullif(p_note, ''), true, now());
+  if coalesce(p_amount, 0) > 0 then perform grant_referral_reward(p_user); end if;
   perform admin_log_event('paiement manuel', (select email::text from auth.users where id = p_user),
     format('%s mois, %s FCFA, %s', p_months, coalesce(p_amount, 0), coalesce(nullif(p_method, ''), 'Direct')));
   return v_until;
@@ -696,6 +698,8 @@ begin
     'payments_open',   (select count(*) from pro_payments where status in ('initiated','pending') and created_at >= now() - interval '2 days'),
     'mrr', v_pro * coalesce(v_price, 0),
     'conversion', case when v_users > 0 then round(v_pro::numeric * 100 / v_users, 1) else 0 end,
+    'referrals', (select count(*) from referrals),
+    'referrals_rewarded', (select count(*) from referrals where rewarded_at is not null),
     'uses_today', (select coalesce(sum(count), 0) from tool_usage where day = local_today()),
     'active_today', (select count(distinct user_id) from tool_usage where day = local_today()),
     'months', v_months, 'signups', v_signups, 'uses', v_uses
@@ -759,3 +763,103 @@ begin
   perform admin_log_event('admin retiré', (select email::text from auth.users where id = p_user), null);
   delete from admins where user_id = p_user;
 end $$;
+
+
+-- =====================================================================
+-- Parrainage : l'invité reçoit des jours Pro à l'inscription, le parrain
+-- en reçoit quand l'invité effectue son premier paiement.
+-- =====================================================================
+
+alter table public.app_settings add column if not exists referral_referrer_days int not null default 30 check (referral_referrer_days >= 0);
+alter table public.app_settings add column if not exists referral_invitee_days int not null default 3 check (referral_invitee_days >= 0);
+
+create table if not exists public.referral_codes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  code text not null unique
+);
+create table if not exists public.referrals (
+  referred_id uuid primary key references auth.users(id) on delete cascade,
+  referrer_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  rewarded_at timestamptz
+);
+create index if not exists referrals_referrer_idx on public.referrals(referrer_id);
+alter table public.referral_codes enable row level security;  -- accès via fonctions uniquement
+alter table public.referrals      enable row level security;
+
+-- Ajoute des jours Pro (interne, jamais appelée par le navigateur)
+create or replace function public.extend_pro(p_user uuid, p_days int)
+returns void language plpgsql security definer set search_path = public as $$
+declare a accounts; v_until date;
+begin
+  if coalesce(p_days, 0) <= 0 then return; end if;
+  select * into a from accounts where user_id = p_user for update;
+  if a.plan = 'pro' and a.plan_until is null then return; end if;  -- Pro sans fin : rien à ajouter
+  v_until := greatest(current_date, coalesce(case when a.plan = 'pro' then a.plan_until end, current_date)) + p_days;
+  insert into accounts (user_id, plan, plan_until, updated_at) values (p_user, 'pro', v_until, now())
+  on conflict (user_id) do update set plan = 'pro', plan_until = v_until, updated_at = now();
+end $$;
+
+create or replace function public.grant_referral_reward(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare r referrals; v_days int;
+begin
+  select * into r from referrals where referred_id = p_user and rewarded_at is null for update;
+  if not found then return; end if;
+  select referral_referrer_days into v_days from app_settings where id = 1;
+  perform extend_pro(r.referrer_id, coalesce(v_days, 30));
+  update referrals set rewarded_at = now() where referred_id = p_user;
+end $$;
+
+-- Code de parrainage de l'utilisateur connecté (créé au premier appel) et ses résultats
+create or replace function public.my_referral()
+returns json language plpgsql security definer set search_path = public as $$
+declare v_code text; s app_settings;
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  select code into v_code from referral_codes where user_id = auth.uid();
+  while v_code is null loop
+    begin
+      v_code := upper(substr(md5(random()::text || auth.uid()::text || clock_timestamp()::text), 1, 8));
+      insert into referral_codes (user_id, code) values (auth.uid(), v_code)
+        on conflict (user_id) do update set code = referral_codes.code returning code into v_code;
+    exception when unique_violation then v_code := null;
+    end;
+  end loop;
+  select * into s from app_settings where id = 1;
+  return json_build_object(
+    'code', v_code,
+    'invited', (select count(*) from referrals where referrer_id = auth.uid()),
+    'rewarded', (select count(*) from referrals where referrer_id = auth.uid() and rewarded_at is not null),
+    'referrer_days', s.referral_referrer_days,
+    'invitee_days', s.referral_invitee_days
+  );
+end $$;
+
+-- Appelée une seule fois par le nouvel utilisateur, avec le code reçu dans le lien d'invitation
+create or replace function public.claim_referral(p_code text)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_ref uuid; v_created timestamptz; v_days int;
+begin
+  if auth.uid() is null then raise exception 'Connexion requise'; end if;
+  if exists (select 1 from referrals where referred_id = auth.uid()) then
+    return json_build_object('ok', false, 'reason', 'deja');
+  end if;
+  select user_id into v_ref from referral_codes where code = upper(trim(p_code));
+  if v_ref is null then return json_build_object('ok', false, 'reason', 'inconnu'); end if;
+  if v_ref = auth.uid() then return json_build_object('ok', false, 'reason', 'soi'); end if;
+  select created_at into v_created from auth.users where id = auth.uid();
+  if v_created < now() - interval '3 days' then return json_build_object('ok', false, 'reason', 'ancien'); end if;
+  insert into referrals (referred_id, referrer_id) values (auth.uid(), v_ref);
+  select referral_invitee_days into v_days from app_settings where id = 1;
+  perform extend_pro(auth.uid(), coalesce(v_days, 3));
+  return json_build_object('ok', true, 'days', coalesce(v_days, 3));
+end $$;
+
+revoke all on function public.extend_pro(uuid, int) from public, anon, authenticated;
+revoke all on function public.grant_referral_reward(uuid) from public, anon, authenticated;
+revoke all on function public.my_referral() from public, anon;
+revoke all on function public.claim_referral(text) from public, anon;
+grant execute on function public.my_referral() to authenticated;
+grant execute on function public.claim_referral(text) to authenticated;
+notify pgrst, 'reload schema';

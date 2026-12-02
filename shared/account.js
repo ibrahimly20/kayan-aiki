@@ -13,6 +13,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 // ---------- Compte ----------
+// Lien d'invitation : ?parrain=CODE est mémorisé jusqu'à la création du compte
+try {
+  const c = new URLSearchParams(location.search).get('parrain');
+  if (c && /^[A-Za-z0-9]{4,16}$/.test(c)) localStorage.setItem('ka-parrain', c.toUpperCase());
+} catch { /* stockage indisponible */ }
+async function claimReferral(sb) {
+  let code = null;
+  try { code = localStorage.getItem('ka-parrain'); } catch { return; }
+  if (!code) return;
+  try { localStorage.removeItem('ka-parrain'); } catch { /* ignoré */ }
+  const { data } = await sb.rpc('claim_referral', { p_code: code });
+  if (data?.ok && data.days > 0) setTimeout(() => toast(`Bienvenue ! ${data.days} jours de Pro offerts grâce à votre parrain.`), 800);
+}
+
 let accountPromise = null;
 export function getAccount(force = false) {
   if (accountPromise && !force) return accountPromise;
@@ -23,6 +37,7 @@ export function getAccount(force = false) {
       const { data } = await sb.auth.getSession();
       const user = data.session?.user ?? null;
       if (!user) return { user: null, pro: false };
+      await claimReferral(sb).catch(() => {});
       const { data: acc, error } = await sb.rpc('my_account');
       if (error) throw error;
       return { user, ...acc, pro: !!acc.is_pro && !acc.suspended };

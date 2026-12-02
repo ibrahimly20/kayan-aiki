@@ -15,6 +15,8 @@ Portail d'outils simples, en français, pensés pour le Niger et l'Afrique franc
 
 Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration : revenus et statistiques, utilisateurs, paiements manuels, activation des services, maintenance, annonce, journal, administrateurs).
 
+Parrainage : chaque compte a un lien `?parrain=CODE` (page Mon compte). L’invité reçoit des jours Pro à l’inscription, le parrain en reçoit au premier paiement de l’invité ; les deux durées se règlent dans l’administration.
+
 - **Hébergement :** GitHub Pages (fichiers statiques, sans étape de build)
 - **Comptes, données, abonnements :** Supabase (Postgres, Auth, RLS, Edge Function)
 - **Paiement en ligne :** iMoney Encaissement (SDK JavaScript + vérification côté serveur)

@@ -127,6 +127,7 @@ async function render() {
         ${stat('Nouveaux (30 j)', stats.new_users_30d)}
         ${stat('Abonnés Pro', stats.pro, 'good')}
         ${stat('Conversion en Pro', `${ov.conversion} %`)}
+        ${stat('Parrainages (abonnés)', `${ov.referrals ?? 0} (${ov.referrals_rewarded ?? 0})`)}
         ${stat('Pro expirant sous 7 j', stats.pro_expiring, stats.pro_expiring ? 'warn' : '')}
         ${stat('Comptes suspendus', stats.suspended ?? 0)}
         ${stat('Utilisations aujourd’hui', `${ov.uses_today} (${ov.active_today} pers.)`)}
@@ -202,6 +203,8 @@ async function render() {
           <label>Documents Facturo gratuits par mois<input type="number" name="free_monthly_docs" min="0" value="${settings.free_monthly_docs}"></label>
           <label>Utilisations gratuites par outil et par jour (compte gratuit)<input type="number" name="free_daily_tool_uses" min="0" value="${settings.free_daily_tool_uses ?? 3}"></label>
           <label>Prix Pro mensuel (FCFA)<input type="number" name="pro_monthly_price" min="0" step="1" value="${settings.pro_monthly_price}"></label>
+          <label>Parrainage : jours offerts à l’invité<input type="number" name="referral_invitee_days" min="0" value="${settings.referral_invitee_days ?? 3}"></label>
+          <label>Parrainage : jours gagnés par le parrain (au 1er paiement de l’invité)<input type="number" name="referral_referrer_days" min="0" value="${settings.referral_referrer_days ?? 30}"></label>
           <label>WhatsApp du support<input name="support_whatsapp" type="tel" value="${esc(settings.support_whatsapp || '')}" placeholder="22799735615"></label>
           <label class="span2">Instructions de paiement (affichées aux utilisateurs)<textarea name="payment_instructions" rows="3">${esc(settings.payment_instructions || '')}</textarea></label>
           <div class="row end span2"><button class="btn primary">Enregistrer les réglages</button></div>
@@ -355,6 +358,8 @@ async function render() {
       pro_monthly_price: Math.round(Number(v.pro_monthly_price) || 0),
       payment_instructions: v.payment_instructions.trim() || null,
       support_whatsapp: v.support_whatsapp.replace(/\D/g, '') || null,
+      referral_invitee_days: Math.max(0, Math.round(Number(v.referral_invitee_days) || 0)),
+      referral_referrer_days: Math.max(0, Math.round(Number(v.referral_referrer_days) || 0)),
     };
     must(await sb.from('app_settings').update(patch).eq('id', 1));
     await logEvent('réglages', null, `prix=${patch.pro_monthly_price}; docs/mois=${patch.free_monthly_docs}; outils/jour=${patch.free_daily_tool_uses}`);

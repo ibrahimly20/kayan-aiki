@@ -132,6 +132,7 @@ async function renderAccount() {
           <span>${fmtDate(p.created_at)}, ${p.months} mois<br><span class="small muted">${esc(p.reference)}</span></span>
           <span><b>${fmt(p.amount)} FCFA</b><br><span class="small ${p.applied ? 'good' : p.status === 'failed' ? 'warn' : 'muted'}">${p.applied ? 'Payé' : { initiated: 'Non finalisé', pending: 'En cours', failed: 'Échoué', refunded: 'Remboursé', succeeded: 'Payé' }[p.status] || p.status}</span></span>
         </li>`).join('')}</ul></div>` : ''}
+    <div class="card" id="ref-card"><h2>Inviter des amis</h2><p class="muted small" style="margin:0">Chargement…</p></div>
     <div class="card">
       <h2>Outils</h2>
       <nav class="acc-tools">
@@ -153,6 +154,7 @@ async function renderAccount() {
     </div>` : ''}
     <button class="link small" id="logout" type="button" style="color:var(--muted)">Se déconnecter</button>`;
   $('#other-pay').addEventListener('click', () => proModal());
+  loadReferral();
   $('#logout').addEventListener('click', async () => {
     await sb.auth.signOut();
     location.href = ROOT;
@@ -188,4 +190,24 @@ if (!isConfigured) {
   });
   if (location.hash.includes('type=recovery')) renderNewPassword();
   else renderAccount();
+}
+
+async function loadReferral() {
+  const box = $('#ref-card');
+  try {
+    const { data, error } = await sb.rpc('my_referral');
+    if (error) throw error;
+    const link = `${ROOT}?parrain=${data.code}`;
+    const msg = `Je te conseille Kayan Aiki : factures, scanner, photo d’identité, CV et plus, gratuit sur téléphone. Inscris-toi avec mon lien et reçois ${data.invitee_days} jours de Pro offerts : ${link}`;
+    box.innerHTML = `<h2>Inviter des amis</h2>
+      <p class="small muted" style="margin-top:0">Votre ami reçoit <b>${data.invitee_days} jours de Pro</b> à l’inscription. Vous recevez <b>${data.referrer_days} jours de Pro</b> quand il prend son premier abonnement.</p>
+      <div class="row"><input id="ref-link" readonly value="${esc(link)}" style="flex:1;min-width:200px;margin:0"><button class="btn" id="ref-copy" type="button">Copier</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Envoyer sur WhatsApp</a></div>
+      <p class="small muted" style="margin-bottom:0">${data.invited} ami(s) inscrit(s), ${data.rewarded} abonné(s) : ${data.rewarded * data.referrer_days} jours gagnés.</p>`;
+    $('#ref-copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(link); toast('Lien copié.'); } catch { $('#ref-link').select(); }
+    });
+  } catch (e) {
+    console.warn('Parrainage indisponible', e);
+    box.remove();
+  }
 }
