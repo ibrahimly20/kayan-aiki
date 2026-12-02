@@ -5,6 +5,9 @@ import { icon, hydrateIcons, ICON_NAMES } from '../shared/icons.js';
 import * as E from './engine.js';
 import { TEMPLATES, CATEGORIES } from './templates.js';
 import * as store from './store.js';
+import * as LY from './layout.js';
+import { KIT, kitItem } from './uikit.js';
+import { generate, cssFor } from './codegen.js';
 
 const TOOL = 'studio';
 const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
@@ -31,6 +34,7 @@ const S = {
 const byId = (id) => S.doc.layers.find((l) => l.id === id) || null;
 const layer = () => (S.ids.length === 1 ? byId(S.ids[0]) : null);
 const sels = () => S.ids.map(byId).filter(Boolean);
+const wd = (ls) => LY.withDesc(S.doc, ls);
 function setSel(ids) { const before = S.sel; S.ids = [...new Set(ids)].filter((id) => byId(id)); S.sel = S.ids.length === 1 ? S.ids[0] : null; S.crop = false; if (S.sel !== before) S.maskPaint = false; }
 /** Ajoute à la liste les autres calques des groupes touchés. */
 function expandGroups(ids) {
@@ -163,6 +167,7 @@ function drawOverlay() {
 function updateHistButtons() { $('#b-undo').disabled = S.hi <= 0; $('#b-redo').disabled = S.hi >= S.hist.length - 1; }
 function resetHistory() { S.hist = [snap()]; S.hi = 0; updateHistButtons(); }
 function commit() {
+  LY.reflow(S.doc);
   const s = snap();
   if (s === S.hist[S.hi]) return;
   S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(s);
@@ -188,24 +193,23 @@ function select(id, additive = false) {
   renderPanel(); invalidate();
 }
 function addLayer(L, { selectIt = true } = {}) {
+  const fr = LY.frameAt(S.doc, L); if (fr && fr.id !== L.id) L.parent = fr.id;
   S.doc.layers.push(L);
   if (selectIt) setSel([L.id]);
   E.prepare(S.doc, invalidate).then(invalidate);
   commit(); renderPanel(); invalidate();
 }
 function dupLayer() {
-  const ls = sels(); if (!ls.length) return;
-  const gmap = {}, ids = [];
-  for (const L of S.doc.layers.filter((l) => S.ids.includes(l.id))) {
-    const c = JSON.parse(JSON.stringify(L)); c.id = E.newId(); c.x += 30; c.y += 30;
-    if (c.group) c.group = gmap[c.group] || (gmap[c.group] = E.newId());
-    S.doc.layers.push(c); ids.push(c.id);
-  }
+  const base = S.doc.layers.filter((l) => wd(sels()).includes(l)); if (!base.length) return;
+  const gmap = {}, idmap = {}, tops = new Set(S.ids), ids = [];
+  const copies = base.map((L) => { const c = JSON.parse(JSON.stringify(L)); c.id = E.newId(); idmap[L.id] = c.id; c.x += 30; c.y += 30; if (c.group) c.group = gmap[c.group] || (gmap[c.group] = E.newId()); if (tops.has(L.id)) ids.push(c.id); return c; });
+  copies.forEach((c) => { if (c.parent && idmap[c.parent]) c.parent = idmap[c.parent]; });
+  S.doc.layers.push(...copies);
   setSel(ids); commit(); renderPanel(); invalidate();
 }
 function delLayer() {
   if (!S.ids.length) return;
-  S.doc.layers = S.doc.layers.filter((l) => !S.ids.includes(l.id)); setSel([]);
+  const gone = new Set(wd(sels()).map((l) => l.id)); S.doc.layers = S.doc.layers.filter((l) => !gone.has(l.id)); setSel([]);
   commit(); renderPanel(); invalidate();
 }
 function moveOrder(dir) {
@@ -234,6 +238,8 @@ function unitsOf(ls) {
 }
 /** Cadre du calque « parent » : le calque juste en dessous qui contient le bloc. */
 function parentBoxOf(u) {
+  const pr = u.layers[0].parent && byId(u.layers[0].parent);
+  if (pr) { const b = E.aabb(pr); return { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }; }
   const arr = S.doc.layers, low = Math.min(...u.layers.map((l) => arr.indexOf(l))), cx = u.box.x + u.box.w / 2, cy = u.box.y + u.box.h / 2;
   for (let i = low - 1; i >= 0; i--) {
     const T = arr[i]; if (T.hidden || S.ids.includes(T.id)) continue;
@@ -256,7 +262,7 @@ function alignLayer(how) {
     if (how === 't') dy = ref.y - b.y;
     if (how === 'm') dy = ref.y + ref.h / 2 - (b.y + b.h / 2);
     if (how === 'b') dy = ref.y + ref.h - (b.y + b.h);
-    u.layers.forEach((L) => { L.x += dx; L.y += dy; });
+    wd(u.layers).forEach((L) => { L.x += dx; L.y += dy; });
   }
   commit(); invalidate();
 }
@@ -267,7 +273,7 @@ function distribute(axis) {
   const first = units[0].box, last = units[units.length - 1].box;
   const span = last[key] + last[size] - first[key], total = units.reduce((a, u) => a + u.box[size], 0), gap = (span - total) / (units.length - 1);
   let pos = first[key];
-  for (const u of units) { const d = pos - u.box[key]; u.layers.forEach((L) => { L[key] += d; }); pos += u.box[size] + gap; }
+  for (const u of units) { const d = pos - u.box[key]; wd(u.layers).forEach((L) => { L[key] += d; }); pos += u.box[size] + gap; }
   commit(); invalidate();
 }
 function groupSel(on) {
@@ -645,6 +651,9 @@ function imageBlock(L) {
 }
 
 function propsPanel() {
+  if (S.tool === 'frame') return `${sectionTitle('Cadre')}
+    <p class="small muted" style="margin-bottom:.6rem">Dessinez un cadre sur la page. Les éléments qu’il contient lui sont rattachés et se déplacent avec lui.</p>
+    <div class="st-grid c1">${[['mobile', 'Mobile', 390, 844], ['tablet', 'Tablette', 768, 1024], ['web', 'Bureau', 1440, 900]].map(([i, t, w, h]) => `<button class="st-btn" data-act="framepreset" data-v="${i}" style="justify-content:space-between">${t}<small style="opacity:.7">${w} × ${h}</small></button>`).join('')}</div>`;
   if (S.tool === 'shape') return `${sectionTitle('Choisir une forme')}
     <div class="st-grid c3">${[['rect', 'square', 'Rectangle'], ['rounded', 'square', 'Arrondi'], ['ellipse', 'circle', 'Ellipse'], ['triangle', 'triangle', 'Triangle'], ['star', 'star', 'Étoile'], ['diamond', 'square', 'Losange'], ['heart', 'heart', 'Cœur'], ['line', 'minus', 'Ligne']].map(([k, i, t]) => `<button class="st-btn ${S.shapeKind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${icon(i)}${t}</button>`).join('')}</div>
     <p class="st-empty" style="margin-top:1rem">Faites glisser sur la page pour dessiner, ou touchez pour une taille par défaut.</p>`;
@@ -664,11 +673,12 @@ function propsPanel() {
   const L = layer();
   if (!L) return `<div class="st-empty"><b>Aucun élément sélectionné</b>Touchez un élément de la page pour le modifier, ou ajoutez-en un avec les outils à gauche.</div>`;
   const body = { text: textBlock, shape: shapeBlock, image: imageBlock, icon: iconBlock, path: pathBlock }[L.type](L);
-  return `${body}${commonBlock(L)}`;
+  return `${body}${frameBlock(L)}${commonBlock(L)}`;
 }
 function multiBlock() {
   const ls = sels(), grouped = ls.every((l) => l.group && l.group === ls[0].group);
-  return `<div class="st-empty" style="margin-bottom:1rem"><b>${ls.length} éléments sélectionnés</b>Faites-les glisser ensemble, ou regroupez-les pour qu'ils restent liés.</div>
+  return `<button class="st-btn" data-act="wrapframe" style="width:100%;margin-bottom:.8rem">${icon('frame')}Mettre dans un cadre</button>
+    <div class="st-empty" style="margin-bottom:1rem"><b>${ls.length} éléments sélectionnés</b>Faites-les glisser ensemble, ou regroupez-les pour qu'ils restent liés.</div>
     <div class="st-grid c2">
       ${grouped ? `<button class="st-btn on" data-act="ungroup">${icon('layers')}Dissocier</button>` : `<button class="st-btn" data-act="group">${icon('layers')}Grouper</button>`}
       <button class="st-btn" data-act="dup">${icon('copy')}Dupliquer</button>
@@ -687,8 +697,9 @@ const pathBlock = (L) => `${sectionTitle('Couleur')}${swatches('color', L.color)
 function layersPanel() {
   const rows = [...S.doc.layers].reverse().map((L) => {
     const ic = { text: 'type', shape: 'square', image: 'image', icon: 'star', path: 'brush' }[L.type];
-    return `<div class="st-layer ${S.ids.includes(L.id) ? 'on' : ''} ${L.hidden ? 'off' : ''}" data-id="${L.id}" draggable="true" ${L.group ? `style="border-left:5px solid ${groupColor(L.group)}"` : ''}>
-      ${icon(ic)}<span class="nm">${esc(E.layerName(L))}${L.group ? ' <small class="muted">(groupe)</small>' : ''}</span>
+    const dep = LY.depthOf(S.doc, L), sty = [L.group ? `border-left:5px solid ${groupColor(L.group)}` : '', dep ? `margin-left:${dep * 14}px` : ''].filter(Boolean).join(';');
+    return `<div class="st-layer ${S.ids.includes(L.id) ? 'on' : ''} ${L.hidden ? 'off' : ''}" data-id="${L.id}" draggable="true" ${sty ? `style="${sty}"` : ''}>
+      ${icon(L.frame ? (L.comp ? 'component' : 'frame') : ic)}<span class="nm">${esc(E.layerName(L))}${L.group ? ' <small class="muted">(groupe)</small>' : ''}</span>
       <span class="acts">
         <button data-act="lup" data-id="${L.id}" aria-label="Avancer">${icon('arrowUp')}</button>
         <button data-act="ldown" data-id="${L.id}" aria-label="Reculer">${icon('arrowDown')}</button>
@@ -701,8 +712,10 @@ function layersPanel() {
 }
 
 function pagePanel() {
-  const d = S.doc;
-  return `${sectionTitle('Fond de la page')}${swatches('bg', d.bg, { none: true, data: 'doc' })}
+  const d = S.doc, cols = docColors();
+  return `${sectionTitle('Couleurs du document')}<p class="small muted" style="margin-bottom:.5rem">Changez une couleur ici : elle est remplacée partout.</p>
+    <div class="st-colors">${cols.map((c) => `<input type="color" data-recolor="${c}" value="${c}" aria-label="Couleur ${c}">`).join('') || '<span class="muted small">Aucune couleur.</span>'}</div>
+    ${sectionTitle('Fond de la page')}${swatches('bg', d.bg, { none: true, data: 'doc' })}
     ${gradBlock('bg', 'Fond en dégradé')}
     ${sectionTitle('Taille de la page')}
     <div class="st-grid c2">${E.PAGE_SIZES.map((p) => `<button class="st-btn ${p.w === d.w && p.h === d.h ? 'on' : ''}" data-act="size" data-v="${p.id}" style="flex-direction:column;gap:0">${p.label}<small style="font-weight:500;opacity:.75">${p.w} × ${p.h}</small></button>`).join('')}</div>
@@ -716,7 +729,7 @@ function pagePanel() {
 let panelScroll = 0;
 function renderPanel() {
   const keep = panel.scrollTop;
-  panel.innerHTML = S.tab === 'layers' ? layersPanel() : S.tab === 'page' ? pagePanel() : propsPanel();
+  panel.innerHTML = S.tab === 'layers' ? layersPanel() : S.tab === 'page' ? pagePanel() : S.tab === 'kit' ? kitPanel() : propsPanel();
   panel.scrollTop = keep;
   let dragLayer = null;
 panel.addEventListener('dragstart', (e) => { const r = e.target.closest('.st-layer'); if (r) { dragLayer = r.dataset.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragLayer); } catch { /* ignoré */ } } });
@@ -736,6 +749,90 @@ document.querySelectorAll('.st-tabs button').forEach((b) => b.classList.toggle('
     });
   }
   if (S.focusText) { S.focusText = false; setTimeout(() => { const t = $('#txt'); if (t) { t.focus(); t.select(); } }, 60); }
+}
+
+// ---------- Cadres, composants, code ----------
+const TAGS_FRAME = [['', 'div'], ['section', 'section'], ['nav', 'nav'], ['header', 'header'], ['footer', 'footer'], ['button', 'button'], ['a', 'lien'], ['input', 'champ de saisie']];
+const TAGS_TEXT = [['', 'p'], ['h1', 'h1'], ['h2', 'h2'], ['h3', 'h3'], ['span', 'span']];
+const opt = (list, cur) => list.map(([v, t]) => `<option value="${v}" ${(cur || '') === v ? 'selected' : ''}>${t}</option>`).join('');
+const sel = (key, list, cur, label) => `<label>${label}<select data-lay="${key}">${list.map(([v, t]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+function frameBlock(L) {
+  const lay = L.layout, inComp = LY.rootOf(S.doc, L), isInst = inComp && inComp.comp && !inComp.master;
+  let h = `${sectionTitle('Cadre et structure')}<label>Nom<input type="text" data-k="name" data-t="str" value="${esc(L.name || '')}" placeholder="${esc(E.layerName(L))}"></label>`;
+  if (L.type === 'text') h += `<label>Balise HTML<select data-k="tag" data-t="str">${opt(TAGS_TEXT, L.tag)}</select></label><label class="inline"><input type="checkbox" data-k="autoW" data-t="bool" ${L.autoW ? 'checked' : ''}>Largeur automatique</label>`;
+  if (L.frame) {
+    h += `<label>Balise HTML<select data-k="tag" data-t="str">${opt(TAGS_FRAME, L.tag)}</select></label>
+      ${slider('Ombre', 'sh', 0, 60, 1, L.sh || 0)}
+      <label class="inline" style="margin:.6rem 0"><input type="checkbox" data-act="laytoggle" ${lay ? 'checked' : ''}>Mise en page automatique</label>`;
+    if (lay) h += `<div class="st-grid c2" style="margin-bottom:.4rem"><button class="st-btn ${lay.dir === 'col' ? 'on' : ''}" data-act="laydir" data-v="col">Vertical</button><button class="st-btn ${lay.dir === 'row' ? 'on' : ''}" data-act="laydir" data-v="row">Horizontal</button></div>
+      <label class="st-slider"><span>Espace</span><input type="range" data-lay="gap" min="0" max="120" value="${lay.gap}"><output>${lay.gap}</output></label>
+      <label class="st-slider"><span>Marge</span><input type="range" data-lay="pad" min="0" max="120" value="${lay.pad}"><output>${lay.pad}</output></label>
+      ${sel('align', [['start', 'Début'], ['center', 'Centre'], ['end', 'Fin'], ['stretch', 'Étirer']], lay.align, 'Alignement')}
+      ${sel('justify', [['start', 'Début'], ['center', 'Centre'], ['end', 'Fin'], ['between', 'Espacé']], lay.justify, 'Répartition')}
+      ${sel('fit', [['hug', 'Ajusté au contenu'], ['fixed', 'Taille fixe']], lay.fit, 'Taille du cadre')}`;
+    h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="unframe">Défaire le cadre</button>${L.comp && L.master ? `<button class="st-btn" data-act="updcomp" data-v="${L.comp}">Mettre à jour (${LY.instancesOf(S.doc, L.comp).length})</button>` : L.comp ? '<button class="st-btn" data-act="detach">Détacher</button>' : '<button class="st-btn" data-act="mkcomp">Créer un composant</button>'}</div>`;
+  } else h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="wrapframe">${icon('frame')}Dans un cadre</button>${L.parent ? '<button class="st-btn" data-act="unparent">Sortir du cadre</button>' : '<span></span>'}</div>`;
+  if (isInst && !L.frame) h += '<p class="small muted" style="margin-top:.5rem">Ce calque fait partie d’une instance : modifiez le composant d’origine puis mettez à jour pour répercuter les changements.</p>';
+  h += `${sectionTitle('Code CSS de cet élément')}<textarea readonly rows="6" class="st-code" id="css-out">${esc(cssFor(S.doc, L))}</textarea><button class="st-btn" data-act="copycss" style="margin-top:.4rem">Copier le CSS</button>`;
+  return h;
+}
+function kitPanel() {
+  const comps = Object.entries(S.doc.components || {}).filter(([cid]) => LY.masterOf(S.doc, cid));
+  const mine = comps.length ? comps.map(([cid, c]) => `<div class="st-comp"><b>${esc(c.name)}</b><small>${LY.instancesOf(S.doc, cid).length} instance(s)</small>
+      <div class="st-grid c3"><button class="st-btn" data-act="compadd" data-v="${cid}">Insérer</button><button class="st-btn" data-act="updcomp" data-v="${cid}">Mettre à jour</button><button class="st-btn" data-act="compgo" data-v="${cid}">Modifier</button></div></div>`).join('')
+    : '<p class="small muted">Sélectionnez un cadre puis « Créer un composant » dans les réglages. Vous pourrez l’insérer plusieurs fois et tout mettre à jour d’un coup.</p>';
+  return `${sectionTitle('Mes composants')}${mine}
+    ${KIT.map((c) => `${sectionTitle(c.cat)}<div class="st-grid c2">${c.items.map((i) => `<button class="st-btn" data-act="kitadd" data-v="${i.id}">${i.label}</button>`).join('')}</div>`).join('')}`;
+}
+function placeTree(tree) {
+  S.doc.layers.push(...tree); LY.reflow(S.doc);
+  const r = tree[0], dx = Math.max(10, (S.doc.w - r.w) / 2) - r.x, dy = Math.max(10, (S.doc.h - r.h) / 2) - r.y;
+  for (const l of tree) { l.x += dx; l.y += dy; }
+  const others = S.doc.layers.filter((l) => !tree.includes(l) && !l.parent && !l.hidden).map(E.aabb);
+  const hit = () => others.some((o) => r.x < o.x1 && r.x + r.w > o.x0 && r.y < o.y1 && r.y + r.h > o.y0);
+  for (let i = 0; i < 12 && hit(); i++) { const mx = r.w + 40; const nx = r.x + mx; const mv = nx + r.w > S.doc.w ? [-(r.x - 20), r.h + 40] : [mx, 0]; for (const l of tree) { l.x += mv[0]; l.y += mv[1]; } }
+  setSel([r.id]); S.tab = 'props'; commit(); renderPanel(); invalidate();
+  E.prepare(S.doc, invalidate).then(() => { LY.reflow(S.doc); if (S.hi === S.hist.length - 1) S.hist[S.hi] = snap(); invalidate(); });
+}
+function codeModal() {
+  const d = S.doc; let mode = 'css', embed = true, view = 'code';
+  const m = modal(`<h2>Code de la maquette</h2>
+    <p class="ka-small">HTML et CSS prêts à copier. Les cadres à mise en page automatique deviennent des blocs flex, les autres éléments sont positionnés précisément.</p>
+    <div class="tpl-cats" id="cm-mode"><button class="on" data-m="css">HTML + CSS</button><button data-m="bootstrap">Bootstrap 5</button><button data-m="tailwind">Tailwind CSS</button></div>
+    <div class="row" style="margin:.4rem 0"><label class="inline"><input type="checkbox" id="cm-embed" checked>Intégrer les images dans le fichier</label>
+      <span style="flex:1"></span><button class="st-btn" id="cm-view">Voir l’aperçu</button></div>
+    <textarea readonly id="cm-code" class="st-code" rows="16" style="width:100%"></textarea>
+    <iframe id="cm-prev" title="Aperçu" hidden style="width:100%;height:420px;border:1px solid var(--rule);border-radius:12px;background:#fff"></iframe>
+    <div class="row" style="margin-top:.8rem"><button class="btn primary" id="cm-copy">Copier le code</button><button class="btn" id="cm-dl">Télécharger le fichier .html</button></div>
+    <p class="ka-small" id="cm-msg"></p>`, 'wide');
+  let out = null;
+  const run = () => {
+    out = generate(d, S.assets, mode, { embed, title: S.name });
+    $('#cm-code', m.el).value = out.html.replace(/(data:image\/jpeg;base64,)[A-Za-z0-9+/=]{40,}/g, '$1…');
+    $('#cm-prev', m.el).srcdoc = out.html;
+    const note = out.images.length ? `${out.images.length} image(s) à placer dans un dossier « images ».` : '';
+    $('#cm-msg', m.el).textContent = note;
+  };
+  $('#cm-mode', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#cm-mode', m.el).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); run(); });
+  $('#cm-embed', m.el).onchange = (e) => { embed = e.target.checked; run(); };
+  $('#cm-view', m.el).onclick = () => { view = view === 'code' ? 'prev' : 'code'; $('#cm-code', m.el).hidden = view !== 'code'; $('#cm-prev', m.el).hidden = view === 'code'; $('#cm-view', m.el).textContent = view === 'code' ? 'Voir l’aperçu' : 'Voir le code'; };
+  $('#cm-copy', m.el).onclick = async () => { if (!(await consumeUse(TOOL))) return; try { await navigator.clipboard.writeText(out.html); toast('Code copié.'); } catch { const t = $('#cm-code', m.el); t.hidden = false; t.select(); toast('Sélectionnez puis copiez le code.', true); } };
+  $('#cm-dl', m.el).onclick = async () => {
+    if (!(await consumeUse(TOOL))) return;
+    downloadBlob(new Blob([out.html], { type: 'text/html' }), `${(S.name || 'maquette').replace(/[^\w-]+/g, '-')}.html`);
+    for (const im of out.images) { const b = await toBlob(im.asset.canvas, 'image/jpeg', 0.9); downloadBlob(b, im.name.split('/').pop()); }
+  };
+  run();
+}
+$('#b-code').onclick = codeModal;
+function recolor(from, to) {
+  const re = new RegExp(`"${from.replace('#', '#')}"`, 'gi');
+  S.doc = JSON.parse(JSON.stringify(S.doc).replace(re, `"${to}"`)); commit(); renderPanel(); invalidate();
+}
+function docColors() {
+  const set = new Map(); const add = (c) => { if (/^#[0-9a-f]{6}$/i.test(c || '')) set.set(c.toLowerCase(), (set.get(c.toLowerCase()) || 0) + 1); };
+  add(S.doc.bg); S.doc.layers.forEach((L) => { add(L.fill); add(L.color); add(L.stroke); add(L.bg); });
+  return [...set.entries()].sort((a, b) => b[1] - a[1]).slice(0, 18).map(([c]) => c);
 }
 
 // ---------- Dégradés : accès et édition ----------
@@ -802,6 +899,12 @@ panel.addEventListener('input', (e) => {
   if (el.dataset.pw !== undefined) { S.pencil.width = Number(el.value); el.nextElementSibling.textContent = el.value; return; }
   if (el.dataset.pc !== undefined) { S.pencil.color = el.value; return; }
   if (el.dataset.doc !== undefined) { S.doc.bg = el.value; invalidate(); return; }
+  if (el.dataset.lay) {
+    const F = layer(); if (!F || !F.layout) return; const k = el.dataset.lay;
+    F.layout[k] = el.type === 'range' ? Number(el.value) : el.value;
+    if (el.type === 'range') el.nextElementSibling.textContent = el.value;
+    LY.reflow(S.doc); invalidate(); if (el.type !== 'range') { commit(); renderPanel(); } return;
+  }
   if (el.dataset.br) { const k = el.dataset.br, v = Number(el.value); S.brush[k] = k === 'size' ? v : v / 100; el.nextElementSibling.textContent = el.value; return; }
   if (el.dataset.pt !== undefined) {
     if (el.type === 'color') S.paint.color = el.value; else if (el.dataset.pt === 'tol') S.paint.tol = Number(el.value);
@@ -820,6 +923,9 @@ panel.addEventListener('input', (e) => {
     const sc = Number(el.dataset.sc || 1), k = el.dataset.k;
     let v = el.type === 'checkbox' ? el.checked : el.dataset.t === 'str' ? el.value : Number(el.value) / sc;
     setProp(L, k, v);
+    if (k === 'text') L.ov = true;
+    if (k === 'autoW' && v) { L.w = E.measureTextW(L); E.layoutText(L); }
+    if (k === 'tag' && v === '') delete L.tag;
     if (el.type === 'range') el.nextElementSibling.textContent = Math.round(Number(el.value) * 100) / 100;
     if (k === 'font') E.prepare(S.doc, invalidate).then(invalidate);
     invalidate();
@@ -832,6 +938,9 @@ panel.addEventListener('input', (e) => {
 panel.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'align-rel') { S.alignRel = el.value; return; }
+  if (el.dataset.recolor) { recolor(el.dataset.recolor, el.value); return; }
+  if (el.dataset.lay) { commit(); return; }
+  if (el.dataset.k === 'autoW' || el.dataset.k === 'tag') { commit(); renderPanel(); invalidate(); return; }
   if (el.dataset.g || el.dataset.gs) { if (el.dataset.t !== 'tool') commit(); renderPanel(); return; }
   if (el.dataset.pt === 'feather') { featherSel(Number(el.value)); renderPanel(); return; }
   if (el.dataset.k === 'shadow' || el.dataset.k === 'font' || el.dataset.k === 'clip' || el.dataset.k === 'blend') { commit(); renderPanel(); invalidate(); return; }
@@ -854,6 +963,13 @@ panel.addEventListener('click', (e) => {
       e.stopPropagation(); return;
     }
     const T = a.dataset.t;
+    if (act === 'kitadd') { const it = kitItem(v); if (it) placeTree(it.build(0, 0)); return; }
+    if (act === 'compadd') { const r = LY.insertInstance(S.doc, v, 0, 0); if (r) { const t = [r, ...LY.descendants(S.doc, r.id)]; S.doc.layers = S.doc.layers.filter((l) => !t.includes(l)); placeTree(t); } return; }
+    if (act === 'compgo') { const m = LY.masterOf(S.doc, v); if (m) { S.tab = 'props'; setSel([m.id]); renderPanel(); invalidate(); } return; }
+    if (act === 'updcomp') { const n = LY.updateInstances(S.doc, v); commit(); renderPanel(); invalidate(); toast(n ? `${n} instance(s) mise(s) à jour.` : 'Aucune instance à mettre à jour.'); return; }
+    if (act === 'framepreset') { const sz = E.PAGE_SIZES.find((x) => x.id === v); const F = E.makeLayer('shape', { kind: 'rect', fill: '#ffffff', stroke: '#dde3dc', strokeW: 1, frame: true, x: 40, y: 40, w: sz.w, h: sz.h, name: sz.label }); S.doc.layers.push(F); setTool('select'); setSel([F.id]); commit(); renderPanel(); invalidate(); return; }
+    if (act === 'wrapframe' && S.ids.length) { const f = LY.wrapInFrame(S.doc, sels()); setSel([f.id]); commit(); renderPanel(); invalidate(); return; }
+    if (act === 'copycss') { const t = $('#css-out'); if (t) { t.select(); try { navigator.clipboard.writeText(t.value); toast('CSS copié.'); } catch { /* sélection faite */ } } return; }
     if (act === 'selmode') { S.selMode = v; renderPanel(); return; }
     if (act === 'wandcontig') { S.wandContig = a.checked; return; }
     if (act === 'selinv') { invertSel(); return; }
@@ -896,6 +1012,12 @@ panel.addEventListener('click', (e) => {
       else if (act === 'del') delLayer(); else groupSel(act === 'group');
       return;
     }
+    if (L && act === 'laytoggle') { if (a.checked) L.layout = LY.defaultLayout(); else delete L.layout; commit(); renderPanel(); invalidate(); return; }
+    if (L && act === 'laydir') { L.layout.dir = v; commit(); renderPanel(); invalidate(); return; }
+    if (L && act === 'unframe') { LY.unwrapFrame(S.doc, L); setSel([]); commit(); renderPanel(); invalidate(); return; }
+    if (L && act === 'mkcomp') { LY.makeComponent(S.doc, L, L.name || 'Composant'); commit(); renderPanel(); return; }
+    if (L && act === 'detach') { LY.detachInstance(S.doc, L); commit(); renderPanel(); return; }
+    if (L && act === 'unparent') { delete L.parent; commit(); renderPanel(); return; }
     if (!L) return;
     if (act === 'align') alignLayer(v);
     else if (act === 'order') moveOrder(v);
@@ -1006,7 +1128,7 @@ ov.addEventListener('pointerdown', (e) => {
   if (S.maskPaint && L && L.mask && S.tool === 'select') {
     L.mask = putAsset(cloneCanvas(S.assets[L.mask].canvas)); const d = { type: 'maskbrush', id: L.id, last: null }; S.drag = d; maskStroke(d, pt); invalidate(); return;
   }
-  if (S.tool === 'shape') { S.drag = { type: 'create', start: pt, box: null }; return; }
+  if (S.tool === 'shape' || S.tool === 'frame') { S.drag = { type: 'create', start: pt, box: null }; return; }
   if (S.tool === 'pencil') { S.drag = { type: 'draw', pts: [pt] }; return; }
   const mh = hitMultiHandle(pt);
   if (mh) { S.drag = { type: 'resizeM', dir: mh.dir, box: mh.box, origs: snapshotOf(sels()) }; return; }
@@ -1023,7 +1145,7 @@ ov.addEventListener('pointerdown', (e) => {
       if (cur.type === 'text') { S.tab = 'props'; S.focusText = true; renderPanel(); } else if (cur.type === 'image') { S.crop = !S.crop; renderPanel(); }
     }
     if (S.crop && cur && cur.type === 'image') S.drag = { type: 'pan', orig: JSON.parse(JSON.stringify(cur)), start: pt };
-    else { const ls = sels().filter((T) => !T.locked); S.drag = { type: 'move', origs: snapshotOf(ls), start: pt, box: ls.length ? unionBox(ls) : null }; }
+    else { const ls = sels().filter((T) => !T.locked); S.drag = { type: 'move', origs: snapshotOf(wd(ls)), start: pt, box: ls.length ? unionBox(ls) : null, moved: false }; }
   } else if (S.tool === 'select') {
     if (!multi) { setSel([]); renderPanel(); }
     S.drag = { type: 'band', start: pt, box: null, base: multi ? [...S.ids] : [] };
@@ -1034,7 +1156,7 @@ ov.addEventListener('pointerdown', (e) => {
 function snapMove(L, nx, ny) {
   const thr = 7 / S.cs, o = JSON.parse(JSON.stringify(L)); o.x = nx; o.y = ny;
   const b = E.aabb(o), xs = [0, S.doc.w / 2, S.doc.w], ys = [0, S.doc.h / 2, S.doc.h];
-  for (const T of S.doc.layers) { if (T === L || S.ids.includes(T.id) || T.hidden) continue; const t = E.aabb(T); xs.push(t.x0, t.cx, t.x1); ys.push(t.y0, t.cy, t.y1); }
+  const mv = S.drag && S.drag.origs ? S.drag.origs : []; for (const T of S.doc.layers) { if (T === L || S.ids.includes(T.id) || T.hidden || mv.some((o) => o.id === T.id)) continue; const t = E.aabb(T); xs.push(t.x0, t.cx, t.x1); ys.push(t.y0, t.cy, t.y1); }
   let dx = 0, dy = 0, gx = null, gy = null, bx = thr, by = thr;
   for (const m of [b.x0, b.cx, b.x1]) for (const c of xs) { const d = c - m; if (Math.abs(d) < bx) { bx = Math.abs(d); dx = d; gx = c; } }
   for (const m of [b.y0, b.cy, b.y1]) for (const c of ys) { const d = c - m; if (Math.abs(d) < by) { by = Math.abs(d); dy = d; gy = c; } }
@@ -1091,6 +1213,7 @@ ov.addEventListener('pointermove', (e) => {
   else if (d.type === 'move' && d.box) {
     const nx = d.box.x + pt.x - d.start.x, ny = d.box.y + pt.y - d.start.y;
     const s = e.altKey ? { x: nx, y: ny } : snapMove({ x: nx, y: ny, w: d.box.w, h: d.box.h, rot: 0 }, nx, ny);
+    d.moved = d.moved || Math.hypot(pt.x - d.start.x, pt.y - d.start.y) > 4 / S.cs;
     for (const o of d.origs) { const T = byId(o.id); if (T) { T.x = o.x + (s.x - d.box.x); T.y = o.y + (s.y - d.box.y); } }
   } else if (d.type === 'resizeM') {
     const b = d.box, [hx, hy] = d.dir, ax = hx > 0 ? b.x : b.x + b.w, ay = hy > 0 ? b.y : b.y + b.h;
@@ -1140,6 +1263,14 @@ function drawStroke(d) {
 function endDrag() {
   const d = S.drag; S.drag = null; S.guides = [];
   if (!d) return;
+  if (d.type === 'create' && S.tool === 'frame') {
+    const b = d.box && (d.box.w > 12 || d.box.h > 12) ? d.box : { x: d.start.x - 200, y: d.start.y - 150, w: 400, h: 300 };
+    const F = E.makeLayer('shape', { kind: 'rect', fill: '#ffffff', stroke: '#dde3dc', strokeW: 1, frame: true, x: b.x, y: b.y, w: b.w, h: b.h });
+    const inside = S.doc.layers.filter((T) => { if (T.hidden || T.locked || T.parent) return false; const c = E.center(T); return c.x > b.x && c.x < b.x + b.w && c.y > b.y && c.y < b.y + b.h; });
+    if (inside.length) { const at = Math.min(...inside.map((T) => S.doc.layers.indexOf(T))); inside.forEach((T) => { T.parent = F.id; }); S.doc.layers.splice(at, 0, F); }
+    else S.doc.layers.push(F);
+    setTool('select'); setSel([F.id]); commit(); renderPanel(); invalidate(); return;
+  }
   if (d.type === 'create') {
     const k = S.shapeKind, b = d.box;
     let box = b && (b.w > 12 || b.h > 12) ? b : null;
@@ -1169,6 +1300,8 @@ function endDrag() {
     invalidate(); return;
   }
   if (d.type === 'band') { renderPanel(); invalidate(); return; }
+  if (d.type === 'move' && d.moved) sels().forEach((T) => LY.reparent(S.doc, T));
+  if (d.type === 'resize') { const T = layer(); if (T && T.frame && T.layout) T.layout.fit = 'fixed'; }
   if (d.type === 'move' || d.type === 'resize' || d.type === 'resizeM' || d.type === 'rotate' || d.type === 'pan') { commit(); renderPanel(); }
   invalidate();
 }
@@ -1188,7 +1321,7 @@ document.addEventListener('keydown', (e) => {
   if (!S.ids.length) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delLayer(); return; }
   const step = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-  if (mv) { e.preventDefault(); sels().forEach((T) => { if (!T.locked) { T.x += mv[0]; T.y += mv[1]; } }); invalidate(); clearTimeout(S.nudge); S.nudge = setTimeout(commit, 400); }
+  if (mv) { e.preventDefault(); wd(sels()).forEach((T) => { if (!T.locked) { T.x += mv[0]; T.y += mv[1]; } }); invalidate(); clearTimeout(S.nudge); S.nudge = setTimeout(commit, 400); }
 });
 
 // ---------- Barre du haut ----------

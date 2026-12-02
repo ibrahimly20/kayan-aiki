@@ -107,3 +107,11 @@ body.studio { height: 100vh; height: 100dvh; display: flex; flex-direction: colu
 .st-presets { display: grid; grid-template-columns: repeat(8, 1fr); gap: .35rem; margin-top: .4rem; }
 .st-presets button { aspect-ratio: 1; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line, #dde3dc); cursor: pointer; }
 .st-presets button:hover { box-shadow: 0 0 0 2px var(--ink, #087443); }
+
+/* Code, composants, cadres */
+.st-code { font: 500 .78rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #0b2e21; color: #d7efe2; border: 0; border-radius: 12px; padding: .8rem; width: 100%; resize: vertical; white-space: pre; overflow: auto; }
+.st-comp { border: 1px solid var(--rule); border-radius: 12px; padding: .7rem; margin-bottom: .6rem; background: #fff; }
+.st-comp small { display: block; color: var(--muted); margin-bottom: .5rem; }
+.st-colors input[type=color] { width: 30px; height: 30px; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--rule-strong); border-radius: 50%; background: none; cursor: pointer; }
+.st-modal-box.wide { max-width: 980px; width: 96vw; }
+.st-grid.c1 { grid-template-columns: 1fr; }

@@ -9,11 +9,13 @@ const E = (o) => makeLayer('shape', { kind: 'ellipse', ...o });
 const I = (name, o) => makeLayer('icon', { name, ...o });
 
 import { MORE_BUILDER } from './templates-more.js';
+import { landingTemplate, kitItem } from './uikit.js';
+import { reflow } from './layout.js';
 const MORE = MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WHITE });
 
 function doc(w, h, bg, layers) { const d = newDoc(w, h, bg); d.layers = layers; return d; }
 
-export const CATEGORIES = ['Commerce', 'Événements', 'Fêtes', 'Emploi et études', 'Professionnel', 'Réseaux sociaux'];
+export const CATEGORIES = ['Commerce', 'Événements', 'Fêtes', 'Emploi et études', 'Professionnel', 'Réseaux sociaux', 'Web et interface'];
 
 export const TEMPLATES = [
   {
@@ -129,6 +131,30 @@ export const TEMPLATES = [
     },
   },
   ...MORE,
+  {
+    cat: 'Web et interface', id: 'web-landing', label: 'Page d’accueil web', w: 1440, h: 1000,
+    build: () => { const d = doc(1440, 1000, WHITE, landingTemplate()); const r = d.layers[0]; r.x = 120; r.y = 0; reflow(d); return d; },
+  },
+  {
+    cat: 'Web et interface', id: 'web-login', label: 'Écran de connexion mobile', w: 390, h: 844,
+    build: () => {
+      const d = doc(390, 844, '#f7f8f3', []);
+      const card = kitItem('login').build(0, 0); card[0].x = 20; card[0].y = 120; d.layers.push(...card);
+      card.forEach((l) => { if (l.type === 'shape' && l.tag === 'input') l.w = 262; });
+      d.layers.forEach((l) => { if (l.type === 'text' && !l.autoW && l.w > 300) l.w = 262; });
+      reflow(d); return d;
+    },
+  },
+  {
+    cat: 'Web et interface', id: 'web-kit', label: 'Planche de composants', w: 1440, h: 1000,
+    build: () => {
+      const d = doc(1440, 1000, '#f7f8f3', []); let x = 60, y = 60;
+      for (const id of ['btn-primary', 'btn-accent', 'btn-outline', 'btn-pill']) { const t = kitItem(id).build(x, y); d.layers.push(...t); x += 280; }
+      x = 60; y = 160; for (const id of ['card-product', 'card-stat', 'card-profile', 'card-price']) { const t = kitItem(id).build(x, y); d.layers.push(...t); x += 330; }
+      const f = kitItem('field').build(60, 600); d.layers.push(...f); d.layers.push(...kitItem('tabs').build(460, 600));
+      reflow(d); return d;
+    },
+  },
   {
     cat: 'Vierge', id: 'blank', label: 'Page vierge', w: 1080, h: 1080,
     build: () => newDoc(1080, 1080, WHITE),

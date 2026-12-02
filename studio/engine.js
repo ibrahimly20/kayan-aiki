@@ -28,6 +28,9 @@ export const PAGE_SIZES = [
   { id: 'banner', label: 'Bannière de partage', w: 1200, h: 630 },
   { id: 'card', label: 'Carte de visite', w: 1050, h: 600 },
   { id: 'thumb', label: 'Miniature vidéo', w: 1280, h: 720 },
+  { id: 'web', label: 'Page web (bureau)', w: 1440, h: 900 },
+  { id: 'tablet', label: 'Tablette', w: 768, h: 1024 },
+  { id: 'mobile', label: 'Écran mobile', w: 390, h: 844 },
 ];
 
 export const FILTERS = {
@@ -77,6 +80,12 @@ export function wrapText(ctx, text, maxW) {
     out.push(line.trimEnd());
   }
   return out;
+}
+
+/** Largeur d'une ligne de texte sans retour automatique. */
+export function measureTextW(L) {
+  meas.font = fontStr(L);
+  return Math.ceil(Math.max(...String(L.text).split('\n').map((t) => meas.measureText(t).width), 1)) + 2;
 }
 
 /** Calcule la hauteur du texte selon sa largeur ; met à jour L.h. */
@@ -259,7 +268,11 @@ function drawBody(ctx, L, env) {
     if (L.kind !== 'line') {
       const g = gradOf(L);
       ctx.fillStyle = g ? makeGradient(ctx, g, L.w, L.h) : L.fill || 'transparent';
-      if (L.fill || g) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (L.fillA ?? 1); ctx.fill(); ctx.globalAlpha = ga; }
+      if (L.fill || g) {
+        const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (L.fillA ?? 1);
+        if (L.sh) { ctx.shadowColor = 'rgba(9,45,34,.22)'; ctx.shadowBlur = L.sh; ctx.shadowOffsetY = L.sh / 3; }
+        ctx.fill(); ctx.shadowColor = 'transparent'; ctx.globalAlpha = ga;
+      }
     }
     if (L.strokeW > 0 && L.stroke) { ctx.lineWidth = L.strokeW; ctx.strokeStyle = L.stroke; ctx.lineCap = 'round'; ctx.stroke(); }
   } else if (L.type === 'image') {
@@ -342,8 +355,8 @@ export function aabb(L) {
   return { x0, x1, y0, y1, cx: c.x, cy: c.y };
 }
 
-export const layerName = (L) => ({
+export const layerName = (L) => (L.name ? L.name : L.frame ? (L.comp ? (L.master ? 'Composant' : 'Instance') : 'Cadre') : ({
   text: () => (L.text.replace(/\s+/g, ' ').trim().slice(0, 22) || 'Texte'),
   shape: () => ({ rect: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', star: 'Étoile', line: 'Ligne', diamond: 'Losange', heart: 'Cœur', rounded: 'Rectangle arrondi' }[L.kind]),
   image: () => 'Image', icon: () => 'Icône', path: () => 'Dessin',
-}[L.type]());
+}[L.type]()));
