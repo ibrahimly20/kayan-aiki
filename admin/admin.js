@@ -1,4 +1,4 @@
-import { mountHeader, getAccount, toast, whatsappLink, ROOT } from '../shared/account.js';
+import { mountHeader, getAccount, toast, whatsappLink, ROOT, hydrateIcons } from '../shared/account.js';
 import { sb, isConfigured } from '../shared/supabase.js';
 import { esc, fmt, money, fmtDate, today, addDays } from '../facturo/render.js';
 import { ANON_DAILY_TRIALS } from '../shared/config.js';
@@ -35,7 +35,9 @@ async function main() {
     app.innerHTML = '<div class="card">Accès réservé aux administrateurs.</div>';
     return;
   }
+  mountSidebar(acc.user.email);
   await render();
+  hydrateIcons(document);
 }
 
 const TOOL_LABEL = { scanner: 'Scanner PDF', photo: 'Photo d’identité', pdf: 'Compression PDF et photo', video: 'Compression vidéo', studio: 'Studio', pdftools: 'Outils PDF', documents: 'Documents', portfolio: 'Portfolio' };
@@ -57,6 +59,32 @@ function bars(data, { w = 560, h = 150, fmtV = (v) => v, color = '#087443' } = {
   }).join('')}</svg>`;
 }
 
+const TABS = [
+  ['over', 'Vue d’ensemble', 'grid'], ['users', 'Utilisateurs', 'user'], ['pay', 'Paiements', 'card'],
+  ['serv', 'Services', 'sliders'], ['set', 'Réglages', 'pencil'], ['log', 'Journal', 'clock'], ['adm', 'Administrateurs', 'lock'],
+];
+let activeTab = 'over';
+let goTab = () => {};
+
+function mountSidebar(email) {
+  document.body.classList.add('adm');
+  const nav = document.createElement('aside');
+  nav.className = 'adm-side';
+  nav.innerHTML = `<div class="adm-brand"><img src="${ROOT}icon.svg" alt="" width="30" height="30"><div><b>Kayan Aiki</b><small>Administration</small></div></div>
+    <nav class="adm-nav" aria-label="Administration">${TABS.map(([k, l, ic]) => `<button type="button" data-tab="${k}" class="${k === activeTab ? 'active' : ''}"><span data-icon="${ic}"></span><span>${l}</span><span class="adm-count" data-count="${k}" hidden></span></button>`).join('')}</nav>
+    <div class="adm-foot"><a href="${ROOT}"><span data-icon="chevronLeft"></span>Voir le site</a><small>${esc(email || '')}</small></div>`;
+  const menu = document.createElement('button');
+  menu.className = 'adm-burger no-print'; menu.type = 'button'; menu.setAttribute('aria-label', 'Menu');
+  menu.innerHTML = '<span data-icon="grid"></span>';
+  const scrim = document.createElement('div'); scrim.className = 'adm-scrim';
+  document.body.append(nav, menu, scrim);
+  hydrateIcons(document);
+  const toggle = (on) => document.body.classList.toggle('adm-open', on);
+  menu.addEventListener('click', () => toggle(!document.body.classList.contains('adm-open')));
+  scrim.addEventListener('click', () => toggle(false));
+  nav.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { goTab(b.dataset.tab); toggle(false); } });
+}
+
 async function render() {
   const [stats, users, settings, payments, toolStats, ov] = await Promise.all([
     sb.rpc('admin_stats').then(must),
@@ -75,12 +103,19 @@ async function render() {
   };
   const delta = ov.revenue_prev ? Math.round(((ov.revenue_month - ov.revenue_prev) / ov.revenue_prev) * 100) : null;
   const disabled = new Set(settings.disabled_services || []);
-  const TABS = [['over', 'Vue d’ensemble'], ['users', 'Utilisateurs'], ['pay', 'Paiements'], ['serv', 'Services'], ['set', 'Réglages'], ['log', 'Journal'], ['adm', 'Administrateurs']];
+  const dayDiff = (d) => Math.round((new Date(`${d}T12:00:00`) - new Date(`${t}T12:00:00`)) / 864e5);
+  const relance = users.filter((u) => !u.suspended && u.plan === 'pro' && u.plan_until && dayDiff(u.plan_until) <= 7 && dayDiff(u.plan_until) >= -14)
+    .sort((a, b) => a.plan_until.localeCompare(b.plan_until));
+  const relanceMsg = (u) => {
+    const d = dayDiff(u.plan_until);
+    const when = d < 0 ? `a expiré le ${fmtDate(u.plan_until)}` : d === 0 ? 'expire aujourd’hui' : `expire le ${fmtDate(u.plan_until)}`;
+    return `Bonjour ${u.company || ''},\n\nVotre abonnement Pro Kayan Aiki ${when}. Pour continuer sans limite, le renouvellement coûte ${fmt(settings.pro_monthly_price)} FCFA par mois (12 mois pour le prix de 10) : ${ROOT}paiement/\n\nMerci de votre confiance.`;
+  };
+  const waTo = (u) => whatsappLink(u.phone.replace(/\D/g, '').length === 8 ? `227${u.phone}` : u.phone, relanceMsg(u));
 
   app.innerHTML = `
     <div class="page-head"><h1>Administration</h1></div>
     ${settings.maintenance ? '<div class="card" style="border-color:#e0a030;background:#fff8e8"><b>Mode maintenance actif.</b> Les utilisateurs ne peuvent pas utiliser le site. <a href="#" id="go-serv">Gérer</a></div>' : ''}
-    <div class="tabs" id="atabs" style="max-width:100%;overflow-x:auto">${TABS.map(([k, l], i) => `<button type="button" data-tab="${k}" class="${i ? '' : 'active'}">${l}</button>`).join('')}</div>
 
     <div id="p-over">
       <div class="stats">
@@ -97,6 +132,7 @@ async function render() {
         ${stat('Utilisations aujourd’hui', `${ov.uses_today} (${ov.active_today} pers.)`)}
         ${stat('Paiements en attente / échoués', `${ov.payments_open} / ${ov.payments_failed}`, ov.payments_failed ? 'warn' : '')}
       </div>
+      <section class="card"><h2>À relancer (${relance.length})</h2>${relance.length ? `<div class="table-wrap"><table class="data"><tbody>${relance.map((u) => { const d = dayDiff(u.plan_until); return `<tr><td><b>${esc(u.company || u.email)}</b><br><span class="small muted">${esc(u.email)}</span></td><td>${d < 0 ? `<span class="badge b-retard">Expiré depuis ${-d} j</span>` : `<span class="badge b-partiel">${d === 0 ? 'Expire aujourd’hui' : `Expire dans ${d} j`}</span>`}</td><td class="num">${u.phone ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${waTo(u)}">Relancer sur WhatsApp</a>` : '<span class="small muted">Pas de numéro</span>'} <button class="btn sm" data-u="${u.user_id}" data-act="pay">Renouveler</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Aucun abonnement à relancer pour le moment.</p>'}</section>
       <section class="card"><h2>Revenus des 12 derniers mois (FCFA)</h2>${bars(ov.months.map((m) => ({ l: monthLabel(m.m), v: Number(m.revenue) })), { fmtV: fmt })}</section>
       <div class="grid2">
         <section class="card"><h2>Inscriptions par mois</h2>${bars(ov.months.map((m) => ({ l: monthLabel(m.m), v: Number(m.signups) })), { color: '#2563a8' })}</section>
@@ -182,12 +218,16 @@ async function render() {
   // ----- onglets -----
   const loaded = {};
   const showTab = (k) => {
-    document.querySelectorAll('#atabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === k));
+    activeTab = k;
+    document.querySelectorAll('.adm-nav [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === k));
     for (const [id] of TABS) { const el = $(`#p-${id}`); if (el) el.hidden = id !== k; }
     if (k === 'log' && !loaded.log) { loaded.log = 1; loadLog(); }
     if (k === 'adm' && !loaded.adm) { loaded.adm = 1; loadAdmins(); }
   };
-  $('#atabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+  goTab = showTab;
+  showTab(activeTab);
+  const setCount = (k, n) => { const c = document.querySelector(`[data-count="${k}"]`); if (c) { c.textContent = n; c.hidden = !n; } };
+  setCount('users', relance.length);
   $('#go-serv')?.addEventListener('click', (e) => { e.preventDefault(); showTab('serv'); });
 
   // ----- utilisateurs -----
@@ -231,7 +271,10 @@ async function render() {
   const dlg = $('#dlg');
   const reload = async () => { await render(); };
 
-  $('#p-users').addEventListener('click', safe(async (e) => {
+  $('#p-users').addEventListener('click', onUserClick);
+  $('#p-over').addEventListener('click', onUserClick);
+  async function onUserClick(e) { return safe(userClick)(e); }
+  async function userClick(e) {
     const link = e.target.closest('[data-detail]');
     if (link) { e.preventDefault(); return openDetail(link.dataset.detail); }
     const b = e.target.closest('button[data-act]');
@@ -248,7 +291,7 @@ async function render() {
     Object.assign(u, { plan: next.plan, plan_until: next.until, suspended: next.suspended });
     toast(`${u.email} : ${planOf(u).label}`);
     draw();
-  }));
+  }
 
   function openPay(u) {
     dlg.innerHTML = `<form method="dialog" id="payf" class="grid2"><h2 class="span2" style="margin:0">Activer Pro pour ${esc(u.email)}</h2>
