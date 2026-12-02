@@ -1,11 +1,13 @@
 import { mountHeader, consumeUse, toast, downloadBlob, canShareFile, shareFile } from '../shared/account.js';
 import { PRESETS, mmToPx, sheetLayout, setJpegDpi, guideLines } from './photo-core.js';
+import { refine, resizeBilinear, foregroundColors, compose } from './matte.js';
 
 const TOOL = 'photo';
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const MAX_SRC = 1800;
+const MASK_SIZE = 1000; // côté long du masque affiné
 
 mountHeader({ title: 'Photo d’identité', tool: TOOL });
 
@@ -18,7 +20,12 @@ const st = {
   src: null,      // canvas original
   adj: null,      // canvas avec luminosité
   mask: null,     // canvas alpha (personne)
-  cut: null,      // canvas détouré
+  cut: null,      // canvas détouré (à la taille du masque)
+  guide: null,    // {data,width,height} image source à la taille du masque
+  fg: null,       // couleurs de bord corrigées
+  undo: [],       // retouches du masque
+  brush: { on: false, mode: 'erase', size: 28, x: -1, y: -1 },
+  check: false,   // contrôle sur fond vif
   bg: 'original',
   zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0,
   charged: false,
@@ -56,7 +63,7 @@ async function loadFile(file) {
   c.height = Math.round(source.height * s);
   c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
   source.close?.();
-  Object.assign(st, { src: c, mask: null, cut: null, zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0, charged: false, lastFile: null });
+  Object.assign(st, { src: c, mask: null, cut: null, guide: null, fg: null, undo: [], zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0, charged: false, lastFile: null });
   $('#zoom').value = 1; $('#angle').value = 0; $('#bright').value = 0;
   $('#share').hidden = true;
   rebuildAdjusted();
@@ -91,15 +98,20 @@ function rebuildAdjusted() {
   rebuildCut();
 }
 
-function rebuildCut() {
-  if (!st.mask) { st.cut = null; return; }
-  const c = document.createElement('canvas');
-  c.width = st.adj.width; c.height = st.adj.height;
-  const ctx = c.getContext('2d');
-  ctx.drawImage(st.adj, 0, 0);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(st.mask, 0, 0, c.width, c.height);
+function readAlpha() {
+  const m = st.mask, d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data, a = new Float32Array(m.width * m.height);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255;
+  return a;
+}
+function rebuildCut(refit = false) {
+  if (!st.mask || !st.guide) { st.cut = null; return; }
+  const { width: w, height: h } = st.guide;
+  const alpha = readAlpha();
+  if (refit || !st.fg) st.fg = foregroundColors(st.guide, alpha);
+  const c = st.cut && st.cut.width === w ? st.cut : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const ctx = c.getContext('2d'), img = ctx.createImageData(w, h);
+  compose(st.guide, alpha, st.fg, img.data, st.bright * 1.6);
+  ctx.putImageData(img, 0, 0);
   st.cut = c;
 }
 
@@ -120,6 +132,24 @@ function getSegmenter() {
   return segmenterPromise;
 }
 
+const canvasOf = (src, sx, sy, sw, sh, flip) => {
+  const c = document.createElement('canvas'); c.width = Math.max(8, Math.round(sw)); c.height = Math.max(8, Math.round(sh));
+  const x = c.getContext('2d'); if (flip) { x.translate(c.width, 0); x.scale(-1, 1); }
+  x.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height); return c;
+};
+/** Segmente une image (et son miroir) et renvoie la moyenne des deux confiances. */
+function segment(seg, img) {
+  const run = (cv, flip) => {
+    const res = seg.segment(cv), m = res.confidenceMasks[0], w = m.width, h = m.height, conf = m.getAsFloat32Array().slice();
+    res.close?.();
+    if (flip) for (let y = 0; y < h; y++) conf.subarray(y * w, (y + 1) * w).reverse();
+    return { w, h, conf };
+  };
+  const a = run(canvasOf(img, 0, 0, img.width, img.height, false), false), b = run(canvasOf(img, 0, 0, img.width, img.height, true), true);
+  for (let i = 0; i < a.conf.length; i++) a.conf[i] = (a.conf[i] + b.conf[i]) / 2;
+  return a;
+}
+
 let maskBusy = false;
 async function ensureMask() {
   if (st.mask || maskBusy || !st.src) return;
@@ -127,23 +157,33 @@ async function ensureMask() {
   const status = $('#bg-status');
   status.textContent = 'Détourage en cours… (téléchargement de l’outil au premier usage)';
   try {
-    const seg = await getSegmenter();
-    const res = seg.segment(st.src);
-    const m = res.confidenceMasks[0];
-    const w = m.width, h = m.height, conf = m.getAsFloat32Array();
-    const mc = document.createElement('canvas');
-    mc.width = w; mc.height = h;
-    const mctx = mc.getContext('2d');
-    const img = mctx.createImageData(w, h);
-    for (let i = 0; i < conf.length; i++) {
-      const a = Math.min(1, Math.max(0, (conf[i] - 0.3) / 0.4));
-      img.data[i * 4 + 3] = a * 255;
+    const seg = await getSegmenter(), src = st.src;
+    const k = Math.min(1, MASK_SIZE / Math.max(src.width, src.height)), W = Math.round(src.width * k), H = Math.round(src.height * k);
+    // 1re passe : toute l'image
+    const p1 = segment(seg, src);
+    let prior = resizeBilinear(p1.conf, p1.w, p1.h, W, H);
+    // 2e passe : on recadre sur la personne pour que le modèle voie plus de détails
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (prior[y * W + x] > 0.5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) < 0.8 * W * H) {
+      const mx = (x1 - x0) * 0.15, my = (y1 - y0) * 0.15;
+      const cx0 = Math.max(0, Math.floor(x0 - mx)), cy0 = Math.max(0, Math.floor(y0 - my)), cx1 = Math.min(W, Math.ceil(x1 + mx)), cy1 = Math.min(H, Math.ceil(y1 + my));
+      const crop = canvasOf(src, cx0 / k, cy0 / k, (cx1 - cx0) / k, (cy1 - cy0) / k, false), p2 = segment(seg, crop);
+      const part = resizeBilinear(p2.conf, p2.w, p2.h, cx1 - cx0, cy1 - cy0);
+      for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) prior[y * W + x] = part[(y - cy0) * (cx1 - cx0) + (x - cx0)];
     }
+    const gc = document.createElement('canvas');
+    gc.width = W; gc.height = H; gc.getContext('2d').drawImage(src, 0, 0, W, H);
+    st.guide = gc.getContext('2d').getImageData(0, 0, W, H);
+    const alpha = refine(st.guide, prior);
+    const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+    const mctx = mc.getContext('2d'), img = mctx.createImageData(W, H);
+    for (let i = 0; i < alpha.length; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255);
     mctx.putImageData(img, 0, 0);
-    res.close?.();
-    st.mask = mc;
-    rebuildCut();
-    status.textContent = 'Fond remplacé. Vérifiez les contours (cheveux, épaules).';
+    st.mask = mc; st.fg = null; st.undo = [];
+    rebuildCut(true);
+    status.textContent = 'Fond remplacé. Vérifiez les contours, puis retouchez-les si besoin.';
+    $('#touch').hidden = false;
     draw();
   } catch (e) {
     console.error(e);
@@ -158,7 +198,8 @@ function setBg(bg) {
   st.bg = bg;
   document.querySelectorAll('#bg button').forEach((b) => b.classList.toggle('active', b.dataset.bg === bg));
   if (bg !== 'original') ensureMask();
-  else $('#bg-status').textContent = '';
+  else { $('#bg-status').textContent = ''; setBrush(false); }
+  $('#touch').hidden = bg === 'original' || !st.mask;
   draw();
 }
 $('#bg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBg(b.dataset.bg); });
@@ -184,7 +225,7 @@ function baseScale(W, H) {
 function render(ctx, W, H, k, withGuides) {
   const showCut = st.bg !== 'original' && st.cut;
   ctx.save();
-  ctx.fillStyle = showCut ? st.bg : '#ffffff';
+  ctx.fillStyle = showCut ? (st.check && withGuides ? '#ff2d95' : st.bg) : '#ffffff';
   ctx.fillRect(0, 0, W, H);
   ctx.translate(W / 2 + st.ox * k, H / 2 + st.oy * k);
   ctx.rotate((st.angle * Math.PI) / 180);
@@ -192,9 +233,12 @@ function render(ctx, W, H, k, withGuides) {
   ctx.scale(s, s);
   ctx.imageSmoothingQuality = 'high';
   const img = showCut ? st.cut : st.adj;
-  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  ctx.drawImage(img, -st.src.width / 2, -st.src.height / 2, st.src.width, st.src.height);
   ctx.restore();
   if (withGuides) drawGuides(ctx, W, H);
+  if (withGuides && st.brush.on && st.brush.x >= 0) {
+    ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = st.brush.mode === 'erase' ? '#ff2d95' : '#1d9b5c'; ctx.beginPath(); ctx.arc(st.brush.x, st.brush.y, st.brush.size / 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
 }
 
 function drawGuides(ctx, W, H) {
@@ -239,6 +283,7 @@ let pinch = null;
 frame.addEventListener('pointerdown', (e) => {
   frame.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (st.brush.on && pointers.size === 1) { beginStroke(e); return; }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: st.zoom };
@@ -249,6 +294,7 @@ frame.addEventListener('pointermove', (e) => {
   if (!prev) return;
   const cur = { x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
+  if (st.brush.on) { const r0 = frame.getBoundingClientRect(), kk = frame.width / r0.width; st.brush.x = (e.clientX - r0.left) * kk; st.brush.y = (e.clientY - r0.top) * kk; if (stroke && pointers.size === 1) { continueStroke(); return; } if (!stroke && pointers.size === 1) { draw(); return; } }
   if (pointers.size === 2 && pinch) {
     const [a, b] = [...pointers.values()];
     st.zoom = Math.min(4, Math.max(0.5, (pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d));
@@ -261,7 +307,7 @@ frame.addEventListener('pointermove', (e) => {
   }
   draw();
 });
-const up = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; };
+const up = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (stroke) endStroke(); };
 frame.addEventListener('pointerup', up);
 frame.addEventListener('pointercancel', up);
 frame.addEventListener('wheel', (e) => {
@@ -270,6 +316,49 @@ frame.addEventListener('wheel', (e) => {
   $('#zoom').value = st.zoom;
   draw();
 }, { passive: false });
+
+
+// ---------- Retouche du contour ----------
+let stroke = null, strokeRaf = 0;
+function frameToMask(fx, fy) {
+  const W = frame.width, H = frame.height, s = baseScale(W, H) * st.zoom, th = (-st.angle * Math.PI) / 180;
+  const dx = fx - W / 2 - st.ox, dy = fy - H / 2 - st.oy;
+  const rx = dx * Math.cos(th) - dy * Math.sin(th), ry = dx * Math.sin(th) + dy * Math.cos(th), f = st.mask.width / st.src.width;
+  return { x: (rx / s + st.src.width / 2) * f, y: (ry / s + st.src.height / 2) * f, r: (st.brush.size / 2 / s) * f };
+}
+function dab(p) {
+  const ctx = st.mask.getContext('2d'), g = ctx.createRadialGradient(p.x, p.y, p.r * 0.55, p.x, p.y, p.r);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = st.brush.mode === 'erase' ? 'destination-out' : 'source-over';
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+function beginStroke(e) {
+  if (!st.mask) return;
+  const r = frame.getBoundingClientRect(), k = frame.width / r.width;
+  st.brush.x = (e.clientX - r.left) * k; st.brush.y = (e.clientY - r.top) * k;
+  const m = st.mask; st.undo.push(m.getContext('2d').getImageData(0, 0, m.width, m.height)); if (st.undo.length > 8) st.undo.shift();
+  $('#touch-undo').disabled = false;
+  stroke = { last: frameToMask(st.brush.x, st.brush.y) }; dab(stroke.last); refreshCut();
+}
+function continueStroke() {
+  const p = frameToMask(st.brush.x, st.brush.y), l = stroke.last, d = Math.hypot(p.x - l.x, p.y - l.y), n = Math.max(1, Math.ceil(d / (p.r * 0.35)));
+  for (let i = 1; i <= n; i++) dab({ x: l.x + ((p.x - l.x) * i) / n, y: l.y + ((p.y - l.y) * i) / n, r: p.r });
+  stroke.last = p; refreshCut();
+}
+function refreshCut() { if (strokeRaf) return; strokeRaf = requestAnimationFrame(() => { strokeRaf = 0; rebuildCut(); draw(); }); }
+function endStroke() { stroke = null; cancelAnimationFrame(strokeRaf); strokeRaf = 0; rebuildCut(true); draw(); }
+function setBrush(on) {
+  st.brush.on = on && !!st.mask; st.brush.x = -1;
+  $('#touch-panel').hidden = !st.brush.on; $('#touch-btn').classList.toggle('active', st.brush.on);
+  frame.style.cursor = st.brush.on ? 'crosshair' : ''; frame.style.touchAction = 'none';
+  draw();
+}
+$('#touch-btn').addEventListener('click', () => setBrush(!st.brush.on));
+$('#touch-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.brush.mode = b.dataset.mode; document.querySelectorAll('#touch-mode button').forEach((x) => x.classList.toggle('active', x === b)); });
+$('#touch-size').addEventListener('input', (e) => { st.brush.size = Number(e.target.value); });
+$('#touch-undo').addEventListener('click', () => { const u = st.undo.pop(); if (!u) return; st.mask.getContext('2d').putImageData(u, 0, 0); $('#touch-undo').disabled = !st.undo.length; rebuildCut(true); draw(); });
+$('#touch-check').addEventListener('change', (e) => { st.check = e.target.checked; draw(); });
 
 // ---------- Export ----------
 const toBlob = (c, q = 0.95) => new Promise((res) => c.toBlob(res, 'image/jpeg', q));

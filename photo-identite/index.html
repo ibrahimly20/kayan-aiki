@@ -73,6 +73,19 @@
             <button type="button" data-bg="#cfe8da" title="Bleu clair"><span style="background:#cfe8da"></span>Bleu</button>
           </div>
           <p class="small muted" id="bg-status"></p>
+          <div id="touch" hidden>
+            <button class="btn sm" id="touch-btn" type="button"><span data-icon="brush"></span>Retoucher le contour</button>
+            <div id="touch-panel" class="touch" hidden>
+              <div class="swatches" id="touch-mode">
+                <button type="button" data-mode="erase" class="active">Effacer le fond</button>
+                <button type="button" data-mode="restore">Restaurer la personne</button>
+              </div>
+              <label>Taille du pinceau <input type="range" id="touch-size" min="10" max="90" step="1" value="28"></label>
+              <label class="inline"><input type="checkbox" id="touch-check"> Contrôler sur fond rose vif</label>
+              <button class="btn sm" id="touch-undo" type="button" disabled>Annuler le dernier trait</button>
+              <p class="small muted">Passez le doigt sur les bords : « Effacer » retire ce qui reste de l’ancien fond, « Restaurer » récupère des cheveux ou une épaule coupés.</p>
+            </div>
+          </div>
         </div>
         <label class="inline"><input type="checkbox" id="guides" checked> Afficher les repères</label>
         <div class="stack-btns">

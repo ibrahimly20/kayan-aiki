@@ -11,3 +11,7 @@
 .swatches button.active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); font-weight: 600; }
 .stack-btns { display: flex; flex-direction: column; gap: .5rem; margin-top: .3rem; }
 @media (max-width: 760px) { .studio { grid-template-columns: 1fr; } }
+
+.touch { display: grid; gap: .6rem; margin-top: .7rem; padding: .8rem; border: 1px solid var(--rule); border-radius: 12px; background: #fbfcfa; }
+#touch-btn.active { background: var(--ink-soft); border-color: var(--ink); color: var(--ink); }
+#touch { margin-top: .6rem; }
