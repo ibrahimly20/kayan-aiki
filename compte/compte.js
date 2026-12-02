@@ -105,7 +105,7 @@ async function renderAccount() {
   const s = await getSettings();
   const q = acc.pro ? null : await getQuota(true);
   const quotaLine = q?.remaining
-    ? `<p class="small muted">Aujourd’hui : scanner ${q.remaining.scanner}, photo ${q.remaining.photo}, PDF ${q.remaining.pdf}, vidéo ${q.remaining.video}, Studio ${q.remaining.studio}, outils PDF ${q.remaining.pdftools}, documents ${q.remaining.documents} utilisation(s) gratuite(s) restante(s) sur ${q.limit}.</p>`
+    ? `<p class="small muted">Aujourd’hui : scanner ${q.remaining.scanner}, photo ${q.remaining.photo}, PDF ${q.remaining.pdf}, vidéo ${q.remaining.video}, Studio ${q.remaining.studio}, outils PDF ${q.remaining.pdftools}, documents ${q.remaining.documents}, portfolio ${q.remaining.portfolio} utilisation(s) gratuite(s) restante(s) sur ${q.limit}.</p>`
     : '';
   const { data: payments } = await sb.from('pro_payments').select('reference,months,amount,status,applied,created_at').order('created_at', { ascending: false }).limit(5);
   const plan = acc.suspended

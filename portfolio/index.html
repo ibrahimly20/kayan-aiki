@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un portfolio en ligne gratuit (GitHub Pages) — Kayan Aiki</title>
+  <meta name="description" content="Créez votre portfolio avec des modèles, un référencement Google prêt à l’emploi et un guide pas à pas pour le publier gratuitement sur GitHub Pages, avec votre nom de domaine.">
+  <meta name="theme-color" content="#087443">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .wrap.wide { max-width: 1180px; }
+    .dg { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+    .dg.solo { grid-template-columns: minmax(0, 1fr); }
+    .dg.solo .prev { display: none; }
+    .fields label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9rem; }
+    .fields label small { display: block; font-weight: 400; color: var(--muted); margin-top: .15rem; }
+    .fields textarea { min-height: 96px; resize: vertical; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+    .cnt { float: right; font-weight: 600; font-size: .8rem; color: var(--muted); }
+    .cnt.bad { color: var(--warn); }
+    .prev { position: sticky; top: 1rem; }
+    .frame { background: #e4e9e2; border-radius: var(--radius); padding: .8rem; display: grid; place-items: start center; }
+    .frame iframe { width: 100%; height: 560px; border: 0; background: #fff; border-radius: 8px; box-shadow: 0 10px 30px -12px rgba(9,45,34,.45); transition: width .2s; }
+    .frame.mob iframe { width: 390px; max-width: 100%; }
+    .models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+    .models button { min-width: 0; overflow: hidden; border: 2px solid var(--rule); border-radius: 12px; background: var(--paper); padding: .4rem; cursor: pointer; font: inherit; text-align: left; color: var(--text); }
+    .models button.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--ink-soft); }
+    .models .th { height: 120px; overflow: hidden; border-radius: 6px; margin-bottom: .4rem; position: relative; background: #fff; }
+    .models iframe { position: absolute; left: 0; top: 0; width: 1000px; height: 700px; border: 0; transform: scale(.2); transform-origin: 0 0; pointer-events: none; }
+    .models b { display: block; font-size: .92rem; }
+    .models span { font-size: .78rem; color: var(--muted); }
+    .sw { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    .sw button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--rule-strong); cursor: pointer; }
+    .sw button.on { box-shadow: 0 0 0 3px var(--ink); }
+    .sw input[type=color] { width: 40px; height: 34px; padding: 0; border: 0; background: none; }
+    .proj { border: 1px solid var(--rule); border-radius: 12px; padding: .8rem; margin-bottom: .8rem; background: #fbfcfa; }
+    .proj header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; font-weight: 700; }
+    .thumb { width: 84px; height: 52px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rule); }
+    .imgrow { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; }
+    .score { display: flex; align-items: center; gap: .9rem; margin-bottom: .8rem; }
+    .score b { font-size: 2rem; color: var(--ink); line-height: 1; }
+    .bar { flex: 1; height: 10px; border-radius: 9px; background: var(--rule); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--ink); }
+    .chk { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+    .chk li { display: grid; grid-template-columns: 22px 1fr; gap: .6rem; font-size: .92rem; }
+    .chk .d { width: 18px; height: 18px; border-radius: 50%; margin-top: .15rem; }
+    .chk .ok .d { background: var(--ink); } .chk .warn .d { background: var(--pro); } .chk .bad .d { background: var(--danger); }
+    .chk small { display: block; color: var(--muted); }
+    .serp { border: 1px solid var(--rule); border-radius: 12px; padding: .9rem 1rem; background: #fff; }
+    .serp .u { color: #1e6b3a; font-size: .82rem; word-break: break-all; }
+    .serp .t { color: #1a0dab; font-size: 1.15rem; margin: .15rem 0; }
+    .serp .d { color: #4d5156; font-size: .9rem; }
+    .og { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: #fff; }
+    .og canvas { width: 100%; display: block; }
+    .og div { padding: .6rem .8rem; background: #f1f3ee; font-size: .85rem; }
+    .og small { color: var(--muted); text-transform: lowercase; }
+    .steps details { border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); margin-bottom: .7rem; }
+    .steps summary { cursor: pointer; padding: .85rem 1rem; font-weight: 700; display: flex; gap: .7rem; align-items: center; }
+    .steps summary .n { width: 28px; height: 28px; border-radius: 50%; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; font-size: .85rem; flex: none; }
+    .steps details.done summary .n { background: var(--ink); color: #fff; }
+    .steps .in { padding: 0 1.1rem 1rem 3.1rem; }
+    .steps h4 { margin: 1rem 0 .3rem; font-size: .95rem; }
+    .steps code { background: var(--ink-soft); padding: .1rem .35rem; border-radius: 5px; font-size: .88em; word-break: break-all; }
+    .steps .warn { background: #fff6e0; border-radius: 8px; padding: .6rem .8rem; }
+    .steps .hint { color: var(--muted); font-size: .9rem; }
+    .tw { overflow-x: auto; } .tw table { border-collapse: collapse; width: 100%; font-size: .88rem; margin: .4rem 0; }
+    .tw td, .tw th { border-bottom: 1px solid var(--rule); padding: .4rem .5rem; text-align: left; }
+    .done-row { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; font-weight: 600; }
+    @media (max-width: 900px) { .dg { grid-template-columns: 1fr; } .prev { position: static; } .g2 { grid-template-columns: 1fr; } .steps .in { padding-left: 1.1rem; } .frame iframe { height: 460px; } }
+  </style>
+</head>
+<body>
+  <main class="wrap wide">
+    <h1>Portfolio en ligne</h1>
+    <p class="lead">Remplissez vos informations, choisissez un modèle, et téléchargez un site prêt pour Google et les réseaux sociaux. Le guide vous accompagne ensuite pour le publier gratuitement sur GitHub, avec votre propre nom de domaine si vous le souhaitez.</p>
+    <p class="privacy"><span data-icon="lock"></span>Vos informations restent sur votre appareil jusqu’à la mise en ligne que vous décidez.</p>
+    <div class="tabs" role="tablist" id="steps">
+      <button type="button" class="active" data-step="content"><span data-icon="user"></span>1. Contenu</button>
+      <button type="button" data-step="model"><span data-icon="layers"></span>2. Modèle</button>
+      <button type="button" data-step="seo"><span data-icon="globe"></span>3. SEO et réseaux</button>
+      <button type="button" data-step="publish"><span data-icon="upload"></span>4. Mise en ligne</button>
+    </div>
+    <div class="dg" id="dg">
+      <div>
+        <section id="p-content"></section>
+        <section id="p-model" hidden></section>
+        <section id="p-seo" hidden></section>
+        <section id="p-publish" hidden></section>
+      </div>
+      <div class="prev">
+        <div class="row" style="margin-bottom:.6rem">
+          <div class="tabs" id="dev" style="margin:0"><button type="button" class="active" data-d="desk">Ordinateur</button><button type="button" data-d="mob">Mobile</button></div>
+          <span style="flex:1"></span>
+          <button class="btn primary" id="dl" type="button"><span data-icon="download"></span>Télécharger le site</button>
+        </div>
+        <div class="frame" id="frame"><iframe id="pv" title="Aperçu du portfolio" sandbox="allow-same-origin"></iframe></div>
+        <p class="small muted" id="msg"></p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="portfolio.js"></script>
+</body>
+</html>
