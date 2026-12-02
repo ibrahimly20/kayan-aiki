@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Outils PDF : fusionner, découper, réorganiser — Kayan Aiki</title>
+  <title>Outils PDF : fusionner, découper, signer, remplir — Kayan Aiki</title>
   <meta name="description" content="Fusionnez plusieurs PDF et photos en un seul fichier, extrayez des pages, séparez un PDF ou faites pivoter des pages. Gratuit, sans envoi de fichiers.">
   <meta name="theme-color" content="#087443">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
@@ -32,6 +32,20 @@
     .pg .tick { z-index: 2; pointer-events: none; position: absolute; top: .55rem; left: .55rem; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
     .pg:not(.on) .tick { display: none; }
     .pg .tick .ic { width: 14px; height: 14px; stroke-width: 3; }
+    .sg-bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: .8rem; }
+    .sg-bar .on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .sg-stage { background: #e4e9e2; border-radius: var(--radius); padding: .8rem; overflow: auto; text-align: center; }
+    .sg-page { position: relative; display: inline-block; box-shadow: 0 10px 30px -12px rgba(9,45,34,.45); background: #fff; line-height: 0; text-align: left; touch-action: pan-y; }
+    .sg-page canvas { display: block; max-width: none; }
+    .sg-item { position: absolute; line-height: 1.2; cursor: move; border: 1.5px dashed transparent; touch-action: none; }
+    .sg-item.on { border-color: var(--ink); }
+    .sg-item input { border: 0; background: transparent; padding: 0; margin: 0; font-family: Helvetica, Arial, sans-serif; color: #111; min-width: 3ch; outline: none; box-shadow: none; width: auto; border-radius: 0; }
+    .sg-item img, .sg-item svg { display: block; width: 100%; height: auto; pointer-events: none; }
+    .sg-item .del { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; background: #b3332a; color: #fff; border: 0; display: none; place-items: center; cursor: pointer; padding: 0; line-height: 1; }
+    .sg-item.on .del { display: grid; }
+    .sg-item .rs { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: var(--ink); border-radius: 4px; cursor: nwse-resize; display: none; }
+    .sg-item.on .rs { display: block; }
+    .sig-pad { width: 100%; height: 200px; background: #fff; border: 2px dashed var(--rule-strong); border-radius: 12px; touch-action: none; display: block; }
   </style>
 </head>
 <body>
@@ -43,6 +57,8 @@
     <div class="tabs" role="tablist">
       <button type="button" class="active" data-tab="merge"><span data-icon="layers"></span>Fusionner</button>
       <button type="button" data-tab="pages"><span data-icon="file"></span>Découper et réorganiser</button>
+      <button type="button" data-tab="sign"><span data-icon="pen"></span>Signer et remplir</button>
+      <button type="button" data-tab="toimg"><span data-icon="image"></span>PDF en images</button>
     </div>
 
     <!-- Fusionner -->
@@ -93,7 +109,55 @@
         </div>
       </div>
     </section>
+
+    <!-- Signer et remplir -->
+    <section id="tab-sign" hidden>
+      <div class="drop" id="sign-drop">
+        <div class="drop-icon" data-icon="pen"></div>
+        <label class="btn primary big">Choisir un PDF<input id="sign-file" type="file" accept="application/pdf,.pdf" hidden></label>
+        <div class="small muted">Ajoutez du texte, une date, une coche ou votre signature</div>
+      </div>
+      <div class="card" id="sign-panel" hidden style="margin-top:1rem">
+        <div class="sg-bar" id="sg-tools">
+          <button class="btn sm" data-tool="text" type="button"><span data-icon="type"></span>Texte</button>
+          <button class="btn sm" data-tool="date" type="button"><span data-icon="calendar"></span>Date</button>
+          <button class="btn sm" data-tool="check" type="button"><span data-icon="check"></span>Coche</button>
+          <button class="btn sm" data-tool="sig" type="button"><span data-icon="pen"></span>Signature</button>
+          <span style="flex:1"></span>
+          <button class="btn sm" id="sg-prev" type="button" aria-label="Page précédente">‹</button><span id="sg-pg" class="small muted"></span><button class="btn sm" id="sg-next" type="button" aria-label="Page suivante">›</button>
+        </div>
+        <p class="small muted" id="sg-hint">Choisissez un outil, puis touchez la page pour le placer. Glissez pour déplacer.</p>
+        <div class="sg-stage" id="sg-stage"><div class="sg-page" id="sg-page"><canvas id="sg-cv"></canvas></div></div>
+        <label style="margin-top:.8rem">Nom du fichier<input id="sign-name" value="document-signe"></label>
+        <p class="small muted" id="sign-status"></p>
+        <div id="sign-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem">
+          <button class="btn primary big" id="sign-go" type="button">Télécharger le PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PDF en images -->
+    <section id="tab-toimg" hidden>
+      <div class="drop" id="toimg-drop">
+        <div class="drop-icon" data-icon="image"></div>
+        <label class="btn primary big">Choisir un PDF<input id="toimg-file" type="file" accept="application/pdf,.pdf" hidden></label>
+        <div class="small muted">Chaque page devient une image</div>
+      </div>
+      <div class="card" id="toimg-panel" hidden style="margin-top:1rem">
+        <p id="toimg-info"></p>
+        <div class="grid2">
+          <label>Format<select id="toimg-fmt"><option value="image/jpeg">JPG (léger)</option><option value="image/png">PNG (sans perte)</option></select></label>
+          <label>Qualité<select id="toimg-dpi"><option value="150">Normale (150 ppp)</option><option value="100">Légère (100 ppp)</option><option value="220">Haute (220 ppp)</option></select></label>
+        </div>
+        <label style="margin-top:.8rem">Pages (facultatif)<input id="toimg-ranges" placeholder="Toutes. Exemple : 1-3, 5"></label>
+        <p class="small muted" id="toimg-status"></p>
+        <div id="toimg-result" class="result" hidden></div>
+        <div class="row end" style="margin-top:.8rem"><button class="btn primary big" id="toimg-go" type="button">Convertir en images</button></div>
+      </div>
+    </section>
   </main>
   <script type="module" src="pdf.js"></script>
+  <script type="module" src="sign.js"></script>
 </body>
 </html>

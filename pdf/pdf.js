@@ -11,8 +11,7 @@ const $ = (s) => document.querySelector(s);
 
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-  $('#tab-merge').hidden = b.dataset.tab !== 'merge';
-  $('#tab-pages').hidden = b.dataset.tab !== 'pages';
+  document.querySelectorAll('main > section[id^="tab-"]').forEach((sec) => { sec.hidden = sec.id !== `tab-${b.dataset.tab}`; });
 }));
 function bindDrop(zone, onFiles) {
   ['dragenter', 'dragover'].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add('over'); }));
