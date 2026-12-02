@@ -21,7 +21,7 @@ Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `pai
 
 ## Modèle gratuit / Pro
 
-| | Sans compte | Compte gratuit | Pro (1 000 FCFA par mois, 12 mois pour le prix de 10) |
+| | Sans compte | Compte gratuit | Pro (prix réglé dans l’administration, 12 mois pour le prix de 10) |
 |---|---|---|---|
 | Scanner, photo, compression, PDF, Studio (comptés à l'export) | 1 essai par outil et par jour | 3 utilisations par outil et par jour (réglable dans l'admin) | Illimité |
 | Scanner | PDF de 5 pages maximum | PDF de 5 pages maximum | Illimité |
