@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /compte/
+
+Sitemap: https://kayan-aiki.itnetwork-solutions.com/sitemap.xml

@@ -116,3 +116,7 @@ docs/reste-a-faire.md   feuille de route
 - `pdfjs-dist@4.4.168` : lecture de PDF (compression)
 - `@mediapipe/tasks-vision@0.10.14` et le modèle *selfie segmenter* : fond blanc automatique
 - `https://i-pay.money/checkout.js` : bouton de paiement iMoney (page `paiement/` uniquement)
+
+## Référencement
+
+Chaque page publique a son titre, sa description, son adresse canonique, ses balises de partage et ses données structurées. `sitemap.xml` et `robots.txt` sont à la racine ; `admin/` et `compte/` sont exclus. Après publication, déclarez le site dans Google Search Console (propriété `https://kayan-aiki.itnetwork-solutions.com/`) et envoyez `sitemap.xml`. Quand vous ajoutez une page, ajoutez-la aussi dans `sitemap.xml`.
