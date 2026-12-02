@@ -63,7 +63,7 @@ export async function applyGate() {
 
   if (!seg || ALWAYS_OPEN.includes(seg)) return;
   const closed = s.maintenance || off.has(seg);
-  if (!closed) return;
+  if (!closed) { import('./tips.js').then((m) => m.startTour(seg)).catch(() => {}); return; }
   if (admin) {
     const b = document.createElement('div');
     b.className = 'ka-announce warn no-print';
