@@ -42,7 +42,7 @@ export function getSettings() {
       if (!isConfigured) return fallback;
       try {
         const sb = await db();
-        const { data, error } = await sb.from('app_settings').select('pro_monthly_price,payment_instructions,support_whatsapp,free_monthly_docs,free_daily_tool_uses').eq('id', 1).maybeSingle();
+        const { data, error } = await sb.from('app_settings').select('*').eq('id', 1).maybeSingle();
         return error || !data ? fallback : { ...fallback, ...data, support_whatsapp: data.support_whatsapp || SUPPORT_WHATSAPP };
       } catch {
         return fallback;
@@ -125,6 +125,7 @@ export async function consumeUse(tool) {
     refreshChip();
     if (data.ok) return true;
     if (data.reason === 'suspendu') proModal('Votre compte est suspendu. Contactez le support sur WhatsApp.');
+    else if (data.reason === 'maintenance' || data.reason === 'service_off') toast('Ce service est momentanément indisponible.', true);
     else proModal(`Vous avez utilisé vos ${data.limit} utilisations gratuites du jour pour ${name}. Revenez demain ou passez Pro.`);
     return false;
   } catch (e) {
@@ -266,6 +267,7 @@ export function mountHeader({ title = '', tool = '' } = {}) {
   refreshChip(tool);
   hydrateIcons();
   registerSW();
+  import('./services.js').then((m) => m.applyGate()).catch(() => {});
 }
 
 // ---------- Petits utilitaires d'interface ----------

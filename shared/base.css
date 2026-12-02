@@ -149,3 +149,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .no-print { display: none !important; } }
+
+/* Annonce, maintenance et services fermés */
+.ka-announce { background: #e8f5ee; color: #0a5c37; border-bottom: 1px solid #bfe3cf; padding: .55rem 1.1rem; text-align: center; font-weight: 600; font-size: .92rem; }
+.ka-announce.warn { background: #fff4de; color: #7a4a00; border-bottom-color: #f1d9a6; }
+.ka-closed { position: fixed; inset: 0; z-index: 50; background: var(--paper, #fff); display: grid; place-items: center; padding: 1.5rem; text-align: center; }
+.ka-closed-box { max-width: 460px; }
+.ka-closed-box h1 { margin: 0 0 .6rem; }
+.tool.is-off { opacity: .5; pointer-events: none; filter: grayscale(.6); }

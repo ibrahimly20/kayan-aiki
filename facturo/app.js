@@ -1,6 +1,7 @@
 import { sb, isConfigured } from './db.js';
 import { DEFAULT_COUNTRY_CODE } from './config.js';
 import { proModal } from '../shared/account.js';
+import('../shared/services.js').then((m) => m.applyGate()).catch(() => {});
 import { esc, fmt, money, fmtDate, today, addDays, computeTotals, statusOf, renderInvoice } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);

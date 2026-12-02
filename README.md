@@ -13,7 +13,7 @@ Portail d'outils simples, en français, pensés pour le Niger et l'Afrique franc
 | **Portfolio** : site personnel à partir de 4 modèles, SEO complet (méta, Open Graph, JSON-LD, sitemap, alts), image de partage, guide GitHub Pages et domaine personnalisé | `portfolio/` | 100 % dans le navigateur |
 | **Studio** : éditeur façon Canva, Photoshop et Figma — modèles par catégories, calques, groupes, masques, dégradés, sélections, cadres à mise en page automatique, composants, bibliothèque d'interface, export PNG/JPG/PDF et code HTML + CSS, Bootstrap ou Tailwind | `studio/` | 100 % dans le navigateur, projets enregistrés sur l'appareil |
 
-Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration).
+Pages communes : `index.html` (portail), `compte/` (connexion, abonnement), `paiement/` (paiement Pro en ligne), `admin/` (administration : revenus et statistiques, utilisateurs, paiements manuels, activation des services, maintenance, annonce, journal, administrateurs).
 
 - **Hébergement :** GitHub Pages (fichiers statiques, sans étape de build)
 - **Comptes, données, abonnements :** Supabase (Postgres, Auth, RLS, Edge Function)

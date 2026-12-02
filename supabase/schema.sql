@@ -140,7 +140,12 @@ declare
   c accounts;
   lim int;
   n int;
+  v_block text;
 begin
+  v_block := service_blocked('facturo');
+  if v_block is not null and not is_admin() then
+    raise exception 'Ce service est momentanément indisponible.';
+  end if;
   select * into c from accounts where user_id = new.user_id;
   if coalesce(c.suspended, false) then
     raise exception 'Compte suspendu. Contactez le support.';
@@ -249,6 +254,8 @@ begin
   on conflict (user_id) do update
     set plan = excluded.plan, plan_until = excluded.plan_until,
         suspended = excluded.suspended, updated_at = now();
+  perform admin_log_event('compte', (select email::text from auth.users where id = p_user),
+    format('plan=%s, jusqu''au=%s, suspendu=%s', p_plan, coalesce(p_until::text, '-'), p_suspended));
 end $$;
 
 -- ---------- Paiements Pro en ligne (iMoney Encaissement) ----------------
@@ -387,9 +394,15 @@ declare
   v_pro boolean;
   v_limit int;
   v_count int;
+  v_block text;
 begin
   if v_uid is null then raise exception 'Connexion requise'; end if;
   if p_tool not in ('scanner','photo','pdf','video','studio','pdftools','documents','portfolio') then raise exception 'Outil inconnu'; end if;
+
+  v_block := service_blocked(case p_tool when 'photo' then 'photo-identite' when 'pdf' then 'compresser' when 'video' then 'compresser' when 'pdftools' then 'pdf' else p_tool end);
+  if v_block is not null and not is_admin() then
+    return json_build_object('ok', false, 'reason', v_block);
+  end if;
 
   select * into a from accounts where user_id = v_uid;
   if coalesce(a.suspended, false) then
@@ -570,3 +583,179 @@ grant execute on function public.admin_set_account(uuid, text, date, boolean) to
 
 -- Recharge la liste des fonctions de l'API (évite l'erreur PGRST202 après une mise à jour)
 notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- Administration étendue : services activables, maintenance, annonce,
+-- journal d'actions, revenus, fiche utilisateur, gestion des admins.
+-- =====================================================================
+
+alter table public.app_settings add column if not exists disabled_services text[] not null default '{}';
+alter table public.app_settings add column if not exists maintenance boolean not null default false;
+alter table public.app_settings add column if not exists maintenance_message text;
+alter table public.app_settings add column if not exists announcement text;
+
+create table if not exists public.admin_log (
+  id bigint generated always as identity primary key,
+  admin_id uuid,
+  admin_email text,
+  action text not null,
+  target text,
+  detail text,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_log enable row level security;  -- aucune politique : accès via fonctions uniquement
+
+-- Raison pour laquelle un service est fermé (null = ouvert)
+create or replace function public.service_blocked(p_service text)
+returns text language sql stable security definer set search_path = public as $$
+  select case when maintenance then 'maintenance'
+              when p_service = any(disabled_services) then 'service_off' end
+  from app_settings where id = 1;
+$$;
+
+create or replace function public.admin_log_event(p_action text, p_target text, p_detail text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  insert into admin_log (admin_id, admin_email, action, target, detail)
+  values (auth.uid(), (select email::text from auth.users where id = auth.uid()), p_action, p_target, p_detail);
+end $$;
+
+create or replace function public.admin_audit()
+returns table (created_at timestamptz, admin_email text, action text, target text, detail text)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return query select l.created_at, l.admin_email, l.action, l.target, l.detail
+    from admin_log l order by l.created_at desc limit 200;
+end $$;
+
+-- Activation manuelle d'un abonnement Pro après un paiement direct (Nita, Amana, etc.)
+create or replace function public.admin_manual_payment(p_user uuid, p_months int, p_amount int, p_method text, p_note text)
+returns date language plpgsql security definer set search_path = public as $$
+declare
+  a accounts;
+  base date;
+  v_until date;
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  if p_months not in (1, 3, 6, 12) then raise exception 'Durée invalide'; end if;
+  select * into a from accounts where user_id = p_user;
+  if a.plan = 'pro' and a.plan_until is null then
+    v_until := null;
+  else
+    base := case when a.plan = 'pro' and a.plan_until >= current_date then a.plan_until else current_date end;
+    v_until := base + case when p_months = 12 then 365 else p_months * 30 end;
+  end if;
+  insert into accounts (user_id, plan, plan_until, suspended, updated_at)
+  values (p_user, 'pro', v_until, coalesce(a.suspended, false), now())
+  on conflict (user_id) do update set plan = 'pro', plan_until = v_until, updated_at = now();
+  insert into pro_payments (user_id, reference, months, amount, status, paid_amount, payment_method, provider_reference, applied, applied_at)
+  values (p_user, 'MAN-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 20)), p_months,
+          greatest(coalesce(p_amount, 0), 1), 'succeeded', greatest(coalesce(p_amount, 0), 0),
+          coalesce(nullif(p_method, ''), 'Direct'), nullif(p_note, ''), true, now());
+  perform admin_log_event('paiement manuel', (select email::text from auth.users where id = p_user),
+    format('%s mois, %s FCFA, %s', p_months, coalesce(p_amount, 0), coalesce(nullif(p_method, ''), 'Direct')));
+  return v_until;
+end $$;
+
+-- Vue d'ensemble : revenus, inscriptions et usage sur 12 mois / 30 jours
+create or replace function public.admin_overview()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  v_months json; v_signups json; v_uses json;
+  v_price int; v_pro int; v_users int;
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  select json_agg(json_build_object('m', to_char(m, 'YYYY-MM'),
+      'revenue', coalesce((select sum(coalesce(p.paid_amount, p.amount)) from pro_payments p
+                           where p.status = 'succeeded' and date_trunc('month', p.created_at) = m), 0),
+      'payments', (select count(*) from pro_payments p where p.status = 'succeeded' and date_trunc('month', p.created_at) = m),
+      'signups', (select count(*) from auth.users u where date_trunc('month', u.created_at) = m)) order by m)
+    into v_months
+    from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m;
+  select json_agg(json_build_object('d', d::date,
+      'n', (select count(*) from auth.users u where (u.created_at at time zone 'Africa/Niamey')::date = d::date)) order by d)
+    into v_signups from generate_series(local_today() - 29, local_today(), interval '1 day') d;
+  select json_agg(json_build_object('d', d::date,
+      'n', coalesce((select sum(t.count) from tool_usage t where t.day = d::date), 0)) order by d)
+    into v_uses from generate_series(local_today() - 29, local_today(), interval '1 day') d;
+  select pro_monthly_price into v_price from app_settings where id = 1;
+  select count(*) into v_pro from accounts where plan = 'pro' and (plan_until is null or plan_until >= current_date);
+  select count(*) into v_users from auth.users;
+  return json_build_object(
+    'revenue_total', (select coalesce(sum(coalesce(paid_amount, amount)), 0) from pro_payments where status = 'succeeded'),
+    'revenue_month', (select coalesce(sum(coalesce(paid_amount, amount)), 0) from pro_payments
+                        where status = 'succeeded' and created_at >= date_trunc('month', now())),
+    'revenue_prev',  (select coalesce(sum(coalesce(paid_amount, amount)), 0) from pro_payments
+                        where status = 'succeeded' and created_at >= date_trunc('month', now()) - interval '1 month'
+                          and created_at < date_trunc('month', now())),
+    'payments_failed', (select count(*) from pro_payments where status = 'failed' and created_at >= now() - interval '30 days'),
+    'payments_open',   (select count(*) from pro_payments where status in ('initiated','pending') and created_at >= now() - interval '2 days'),
+    'mrr', v_pro * coalesce(v_price, 0),
+    'conversion', case when v_users > 0 then round(v_pro::numeric * 100 / v_users, 1) else 0 end,
+    'uses_today', (select coalesce(sum(count), 0) from tool_usage where day = local_today()),
+    'active_today', (select count(distinct user_id) from tool_usage where day = local_today()),
+    'months', v_months, 'signups', v_signups, 'uses', v_uses
+  );
+end $$;
+
+-- Fiche détaillée d'un utilisateur
+create or replace function public.admin_user_detail(p_user uuid)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare r json;
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  select json_build_object(
+    'email', u.email, 'created_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at,
+    'company', c.name, 'phone', c.phone,
+    'plan', coalesce(a.plan, 'gratuit'), 'plan_until', a.plan_until, 'suspended', coalesce(a.suspended, false),
+    'docs', coalesce((select json_object_agg(k, n) from (select kind k, count(*) n from documents d where d.user_id = u.id group by kind) x), '{}'::json),
+    'tools', coalesce((select json_agg(json_build_object('tool', tool, 'n30', n30, 'last', last_day) order by n30 desc)
+                       from (select tool, sum(count) filter (where day > local_today() - 30) n30, max(day) last_day
+                             from tool_usage t where t.user_id = u.id group by tool) y), '[]'::json),
+    'payments', coalesce((select json_agg(json_build_object('created_at', created_at, 'months', months, 'amount', coalesce(paid_amount, amount),
+                          'status', status, 'method', payment_method, 'reference', reference) order by created_at desc)
+                          from pro_payments p where p.user_id = u.id), '[]'::json),
+    'log', coalesce((select json_agg(json_build_object('created_at', created_at, 'admin', admin_email, 'action', action, 'detail', detail) order by created_at desc)
+                     from (select * from admin_log l where l.target = u.email::text order by l.created_at desc limit 20) z), '[]'::json)
+  ) into r
+  from auth.users u
+  left join companies c on c.user_id = u.id
+  left join accounts a on a.user_id = u.id
+  where u.id = p_user;
+  return r;
+end $$;
+
+-- Gestion des administrateurs
+create or replace function public.admin_admins()
+returns table (user_id uuid, email text, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  return query select a.user_id, u.email::text, a.created_at
+    from admins a join auth.users u on u.id = a.user_id order by a.created_at;
+end $$;
+
+create or replace function public.admin_add_admin(p_email text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  select id into v_id from auth.users where lower(email) = lower(trim(p_email));
+  if v_id is null then raise exception 'Aucun compte avec cet e-mail. La personne doit d''abord s''inscrire.'; end if;
+  insert into admins (user_id) values (v_id) on conflict do nothing;
+  perform admin_log_event('admin ajouté', lower(trim(p_email)), null);
+end $$;
+
+create or replace function public.admin_remove_admin(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Accès refusé'; end if;
+  if p_user = auth.uid() then raise exception 'Vous ne pouvez pas vous retirer vous-même.'; end if;
+  perform admin_log_event('admin retiré', (select email::text from auth.users where id = p_user), null);
+  delete from admins where user_id = p_user;
+end $$;
