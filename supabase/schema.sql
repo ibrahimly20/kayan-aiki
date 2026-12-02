@@ -233,7 +233,7 @@ begin
   if not is_admin() then raise exception 'Accès refusé'; end if;
   return query
   select u.id, u.email::text, u.created_at, u.last_sign_in_at,
-         c.name, c.phone, coalesce(a.plan, 'gratuit'), a.plan_until, coalesce(a.suspended, false),
+         coalesce(c.name, u.raw_user_meta_data->>'full_name'), coalesce(c.phone, u.raw_user_meta_data->>'phone'), coalesce(a.plan, 'gratuit'), a.plan_until, coalesce(a.suspended, false),
          (select count(*) from documents d where d.user_id = u.id),
          (select count(*) from documents d where d.user_id = u.id and d.created_at >= date_trunc('month', now())),
          (select coalesce(sum(d.total), 0) from documents d

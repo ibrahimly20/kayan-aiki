@@ -59,6 +59,8 @@ export async function applyGate() {
     }
   });
 
+  if (acc?.user && (!seg || seg === 'compte')) import('./onboarding.js').then((m) => m.maybeOnboard()).catch(() => {});
+
   if (!seg || ALWAYS_OPEN.includes(seg)) return;
   const closed = s.maintenance || off.has(seg);
   if (!closed) return;

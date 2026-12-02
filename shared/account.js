@@ -18,11 +18,12 @@ try {
   const c = new URLSearchParams(location.search).get('parrain');
   if (c && /^[A-Za-z0-9]{4,16}$/.test(c)) localStorage.setItem('ka-parrain', c.toUpperCase());
 } catch { /* stockage indisponible */ }
-async function claimReferral(sb) {
-  let code = null;
-  try { code = localStorage.getItem('ka-parrain'); } catch { return; }
-  if (!code) return;
-  try { localStorage.removeItem('ka-parrain'); } catch { /* ignoré */ }
+async function claimReferral(sb, user) {
+  let code = null, done = null;
+  try { code = localStorage.getItem('ka-parrain'); done = localStorage.getItem(`ka-parrain-fait-${user.id}`); } catch { /* ignoré */ }
+  if (!code && !done) code = user.user_metadata?.parrain || null;  // code saisi à l'inscription, même si le mail est ouvert sur un autre appareil
+  if (!code || done) return;
+  try { localStorage.removeItem('ka-parrain'); localStorage.setItem(`ka-parrain-fait-${user.id}`, '1'); } catch { /* ignoré */ }
   const { data } = await sb.rpc('claim_referral', { p_code: code });
   if (data?.ok && data.days > 0) setTimeout(() => toast(`Bienvenue ! ${data.days} jours de Pro offerts grâce à votre parrain.`), 800);
 }
@@ -37,7 +38,7 @@ export function getAccount(force = false) {
       const { data } = await sb.auth.getSession();
       const user = data.session?.user ?? null;
       if (!user) return { user: null, pro: false };
-      await claimReferral(sb).catch(() => {});
+      await claimReferral(sb, user).catch(() => {});
       const { data: acc, error } = await sb.rpc('my_account');
       if (error) throw error;
       return { user, ...acc, pro: !!acc.is_pro && !acc.suspended };
@@ -171,7 +172,7 @@ export async function accountModal(reason = '') {
       <h2 id="ka-acc-title">Continuez gratuitement</h2>
       ${reason ? `<p class="ka-reason">${esc(reason)}</p>` : ''}
       <p>Avec un compte gratuit, vous avez <b>${s.free_daily_tool_uses ?? DEFAULT_FREE_DAILY_USES} utilisations par jour</b> de chaque outil.</p>
-      <a class="btn primary block" href="${ROOT}compte/?next=${next}">Créer un compte gratuit</a>
+      <a class="btn primary block" href="${ROOT}compte/?next=${next}#/inscription">Créer un compte gratuit</a>
       <p class="ka-small center" style="margin:.7rem 0 .3rem">Déjà inscrit ? <a href="${ROOT}compte/?next=${next}">Se connecter</a></p>
       <p class="ka-small center">Besoin de plus ? <button class="link ka-go-pro" type="button">Voir l’offre Pro</button></p>
     </div>`;

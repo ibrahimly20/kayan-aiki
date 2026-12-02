@@ -16,18 +16,85 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="../shared/base.css">
   <style>
-    .acc-tools { display: flex; flex-direction: column; margin: 0 -1.25rem -1.15rem; border-top: 1px solid var(--rule); }
-    .acc-tools a { display: grid; grid-template-columns: 22px 1fr 18px; gap: .8rem; align-items: center; padding: .85rem 1.25rem; color: var(--text); text-decoration: none; font-weight: 500; }
-    .acc-tools a + a { border-top: 1px solid var(--rule); }
-    .acc-tools a:hover { background: var(--ink-soft); }
-    .acc-tools .ic { color: var(--ink); width: 20px; height: 20px; }
-    .acc-tools .ic.go { color: var(--rule-strong); }
+    main.wrap { max-width: 1000px; }
+    /* Connexion et inscription */
+    .au { display: grid; grid-template-columns: 1fr 1fr; min-height: min(640px, calc(100vh - 140px)); border-radius: 28px; overflow: hidden; background: var(--paper); border: 1px solid var(--rule); box-shadow: 0 30px 60px -40px rgba(8, 60, 40, .4); }
+    .au-side { position: relative; background: linear-gradient(160deg, #043f29, #092d22 70%); color: #fff; padding: 2.6rem 2.4rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; overflow: hidden; }
+    .au-side::after { content: ""; position: absolute; width: 380px; height: 380px; border-radius: 50%; right: -150px; bottom: -150px; background: radial-gradient(circle, rgba(123, 224, 173, .28), transparent 65%); pointer-events: none; }
+    .au-side h2 { font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem); letter-spacing: -.035em; line-height: 1.08; font-weight: 800; margin: 0 0 1.2rem; color: #fff; }
+    .au-brand { display: flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.1rem; }
+    .au-brand img { width: 34px; height: 34px; border-radius: 9px; }
+    .au-points { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; position: relative; z-index: 1; }
+    .au-points li { display: grid; grid-template-columns: 34px 1fr; gap: .8rem; align-items: start; color: rgba(255, 255, 255, .86); }
+    .au-points .ic-wrap { width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, .1); display: grid; place-items: center; color: #7be0ad; }
+    .au-points b { display: block; color: #fff; }
+    .au-gift { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 14px; padding: .7rem .9rem; font-size: .92rem; position: relative; z-index: 1; }
+    .au-main { padding: 2.6rem 2.4rem; display: flex; flex-direction: column; justify-content: center; }
+    .au-main h1 { font-size: 1.8rem; letter-spacing: -.03em; margin: 0 0 .35rem; }
+    .au-main .sub { color: var(--muted); margin: 0 0 1.5rem; }
+    .au form { display: flex; flex-direction: column; gap: .95rem; }
+    .au .two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    .au .pw { position: relative; }
+    .au .pw input { padding-right: 3rem; }
+    .au .pw button { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--muted); cursor: pointer; padding: .4rem; border-radius: 8px; display: grid; }
+    .au .pw button:hover { background: var(--bg); color: var(--text); }
+    .au .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: .4rem; }
+    .au .meter i { height: 4px; border-radius: 4px; background: var(--rule); }
+    .au .meter.s1 i:nth-child(-n+1) { background: #d64545; } .au .meter.s2 i:nth-child(-n+2) { background: #e0a030; }
+    .au .meter.s3 i:nth-child(-n+3) { background: #5fae84; } .au .meter.s4 i { background: var(--ink); }
+    .au .hint { font-size: .82rem; color: var(--muted); min-height: 1.1em; }
+    .au .switch { margin-top: 1.4rem; text-align: center; color: var(--muted); }
+    .au .switch a { font-weight: 700; color: var(--ink); }
+    .au .terms { display: flex; gap: .6rem; align-items: flex-start; font-size: .88rem; color: var(--muted); font-weight: 400; flex-direction: row; }
+    .au .terms input { margin-top: .2rem; }
+    .au .opt { font-weight: 400; color: var(--muted); }
+    .au-center { text-align: center; max-width: 380px; margin: 0 auto; }
+    .au-center .big-ic { width: 64px; height: 64px; border-radius: 50%; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; margin: 0 auto 1rem; }
+    .au-center .big-ic .ic { width: 30px; height: 30px; }
+    @media (max-width: 820px) {
+      .au { grid-template-columns: 1fr; border-radius: 22px; }
+      .au-side { padding: 1.4rem 1.4rem 1.2rem; gap: 1rem; }
+      .au-side h2, .au-points { display: none; }
+      .au-main { padding: 1.6rem 1.3rem 1.8rem; }
+      .au .two { grid-template-columns: 1fr; }
+    }
+    /* Compte connecté */
+    .ac-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+    .ac-av { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(145deg, #0a8a53, #043f29); color: #fff; font-weight: 800; font-size: 1.4rem; display: grid; place-items: center; flex: none; }
+    .ac-head h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.03em; }
+    .ac-head p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+    .ac-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .ac-col { display: grid; gap: 1rem; }
+    .ac-col .card, .ac-grid .card { margin: 0; }
+    .ac-plan { border: 0; color: #fff; background: linear-gradient(150deg, #087443, #043f29); position: relative; overflow: hidden; }
+    .ac-plan.free { background: var(--paper); color: var(--text); border: 1px solid var(--rule); }
+    .ac-plan .lab { font-size: .82rem; opacity: .8; font-weight: 600; }
+    .ac-plan .big { font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: .2rem 0 .3rem; }
+    .ac-plan p { margin: 0 0 1rem; opacity: .9; }
+    .ac-plan:not(.free) .btn { background: #fff; color: #043f29; border-color: transparent; }
+    .ac-plan.warn-soon { background: linear-gradient(150deg, #b4690e, #7a4300); }
+    .ac-use { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem 1rem; margin-top: .8rem; }
+    .ac-use div { font-size: .88rem; }
+    .ac-use .t { display: flex; justify-content: space-between; margin-bottom: .25rem; font-weight: 600; }
+    .ac-use .bar { height: 6px; background: var(--rule); border-radius: 99px; overflow: hidden; }
+    .ac-use .bar i { display: block; height: 100%; background: var(--ink); border-radius: 99px; }
+    .ac-use .bar.low i { background: #d68a1f; } .ac-use .bar.zero i { background: #d64545; }
+    .ac-tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+    .ac-tools a { display: flex; gap: .7rem; align-items: center; padding: .75rem .8rem; border: 1px solid var(--rule); border-radius: 14px; text-decoration: none; color: var(--text); font-weight: 600; font-size: .92rem; background: var(--paper); }
+    .ac-tools a:hover { border-color: var(--ink); background: var(--ink-soft); }
+    .ac-tools .ic-wrap { width: 34px; height: 34px; border-radius: 10px; background: var(--ink-soft); color: var(--ink); display: grid; place-items: center; flex: none; }
+    .ac-card-h { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+    .ac-card-h h2 { margin: 0; font-size: 1.1rem; }
+    .ac-set details { border-top: 1px solid var(--rule); padding: .7rem 0; }
+    .ac-set details:first-of-type { border-top: 0; padding-top: 0; }
+    .ac-set summary { cursor: pointer; font-weight: 600; }
+    .ac-set form { display: grid; gap: .7rem; margin-top: .8rem; }
     .acc-admin { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--bg); border-style: dashed; }
-    .acc-admin h2 { margin-bottom: .25rem; }
+    @media (max-width: 820px) { .ac-grid { grid-template-columns: 1fr; } .ac-tools { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <main class="wrap" style="max-width:560px">
+  <main class="wrap">
     <div id="view"><p class="muted center">Chargement…</p></div>
   </main>
   <script type="module" src="compte.js"></script>
