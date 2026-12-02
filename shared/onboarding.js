@@ -91,7 +91,7 @@ export async function openOnboarding({ force = false } = {}) {
 
   const finish = async () => {
     close();
-    if (!force || !md.onboarded) await markDone(user, { goals: [...state.goals] });
+    if (!force || !md.onboarded) await markDone(user, { goals: [...state.goals], onboarding: 'completed' });
   };
   box.addEventListener('click', async (e) => {
     const t = e.target.closest('button, a');
@@ -100,12 +100,12 @@ export async function openOnboarding({ force = false } = {}) {
       if (force) return close();
       try { sessionStorage.setItem('ka-onb-later', '1'); } catch { /* ignoré */ }
       close();
-      markDone(user);
+      markDone(user, { onboarding: 'skipped' });
       return;
     }
     if (t.dataset.back !== undefined) { state.step--; return draw(); }
     if (t.dataset.goal) { const k = t.dataset.goal; state.goals.has(k) ? state.goals.delete(k) : state.goals.add(k); t.classList.toggle('on'); t.setAttribute('aria-pressed', state.goals.has(k)); return; }
-    if (t.dataset.go !== undefined) { markDone(user, { goals: [...state.goals] }); return; }
+    if (t.dataset.go !== undefined) { markDone(user, { goals: [...state.goals], onboarding: 'completed' }); return; }
     if (t.dataset.next !== undefined) {
       if (state.step === 1) {
         const f = box.querySelector('#ob-f');

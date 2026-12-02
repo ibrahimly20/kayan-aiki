@@ -1,7 +1,7 @@
 // Service worker du portail : rend le site installable et utilisable hors connexion
 // pour les pages déjà visitées. Réseau d'abord, cache en secours.
 // Les appels à Supabase, iMoney et aux CDN ne passent jamais par le cache.
-const CACHE = 'kayan-aiki-v20';
+const CACHE = 'kayan-aiki-v21';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

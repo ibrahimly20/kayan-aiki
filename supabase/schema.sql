@@ -699,6 +699,14 @@ begin
     'mrr', v_pro * coalesce(v_price, 0),
     'conversion', case when v_users > 0 then round(v_pro::numeric * 100 / v_users, 1) else 0 end,
     'caisse_merchants', (select count(distinct user_id) from caisse_sales where created_at >= now() - interval '30 days'),
+    'onboarding', json_build_object(
+      'new30', (select count(*) from auth.users where created_at >= now() - interval '30 days'),
+      'completed', (select count(*) from auth.users where created_at >= now() - interval '30 days' and raw_user_meta_data->>'onboarding' = 'completed'),
+      'skipped', (select count(*) from auth.users where created_at >= now() - interval '30 days' and raw_user_meta_data->>'onboarding' = 'skipped'),
+      'tours', (select coalesce(json_object_agg(t, n), '{}'::json) from (
+                  select tt as t, count(*) as n from auth.users u,
+                    jsonb_array_elements_text(case when jsonb_typeof(u.raw_user_meta_data->'tours') = 'array' then u.raw_user_meta_data->'tours' else '[]'::jsonb end) tt
+                  where u.created_at >= now() - interval '30 days' group by tt) x)),
     'referrals', (select count(*) from referrals),
     'referrals_rewarded', (select count(*) from referrals where rewarded_at is not null),
     'uses_today', (select coalesce(sum(count), 0) from tool_usage where day = local_today()),

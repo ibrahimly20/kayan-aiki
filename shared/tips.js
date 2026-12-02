@@ -48,6 +48,7 @@ const TOURS = {
   ],
 };
 
+const NEEDS_ACCOUNT = new Set(['caisse', 'facturo']);
 const flag = (k) => `ka-tour-${k}`;
 const isVisible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 let current = null;
@@ -130,8 +131,9 @@ function addHelpButton(seg) {
 export async function startTour(seg) {
   if (!TOURS[seg]) return;
   const acc = await getAccount();
-  addHelpButton(seg);
   const u = acc.user;
+  if (!u && NEEDS_ACCOUNT.has(seg)) return;  // page de connexion affichée à la place de l'outil
+  addHelpButton(seg);
   if (u && Date.now() - Date.parse(u.created_at) > 14 * 864e5) return;
   try { if (localStorage.getItem(flag(seg))) return; } catch { return; }
   if (u?.user_metadata?.tours?.includes(seg)) return;

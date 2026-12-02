@@ -134,6 +134,13 @@ async function render() {
         ${stat('Utilisations aujourd’hui', `${ov.uses_today} (${ov.active_today} pers.)`)}
         ${stat('Paiements en attente / échoués', `${ov.payments_open} / ${ov.payments_failed}`, ov.payments_failed ? 'warn' : '')}
       </div>
+      <section class="card"><h2>Parcours des nouveaux inscrits (30 jours)</h2>${(() => {
+        const o = ov.onboarding || { new30: 0, completed: 0, skipped: 0, tours: {} }, pct = (n) => (o.new30 ? Math.round((n * 100) / o.new30) : 0);
+        const names = { facturo: 'Facturo', scanner: 'Scanner', 'photo-identite': 'Photo d’identité', documents: 'Documents', studio: 'Studio', pdf: 'Outils PDF', compresser: 'Compression', portfolio: 'Portfolio', caisse: 'Caisse' };
+        const tours = Object.entries(o.tours || {}).sort((x, y) => y[1] - x[1]);
+        return `<div class="stats">${stat('Nouveaux inscrits', o.new30)}${stat('Visite d’accueil terminée', `${o.completed} (${pct(o.completed)} %)`, 'good')}${stat('Visite passée', `${o.skipped} (${pct(o.skipped)} %)`)}${stat('Pas encore vue', Math.max(0, o.new30 - o.completed - o.skipped))}</div>
+        ${tours.length ? `<p class="small muted" style="margin:.2rem 0 .4rem">Visites d’outils vues (terminées ou passées) :</p><div class="table-wrap"><table class="data"><tbody>${tours.map(([k, n]) => `<tr><td>${names[k] || esc(k)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune visite d’outil enregistrée pour le moment.</p>'}`;
+      })()}</section>
       <section class="card"><h2>À relancer (${relance.length})</h2>${relance.length ? `<div class="table-wrap"><table class="data"><tbody>${relance.map((u) => { const d = dayDiff(u.plan_until); return `<tr><td><b>${esc(u.company || u.email)}</b><br><span class="small muted">${esc(u.email)}</span></td><td>${d < 0 ? `<span class="badge b-retard">Expiré depuis ${-d} j</span>` : `<span class="badge b-partiel">${d === 0 ? 'Expire aujourd’hui' : `Expire dans ${d} j`}</span>`}</td><td class="num">${u.phone ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${waTo(u)}">Relancer sur WhatsApp</a>` : '<span class="small muted">Pas de numéro</span>'} <button class="btn sm" data-u="${u.user_id}" data-act="pay">Renouveler</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Aucun abonnement à relancer pour le moment.</p>'}</section>
       <section class="card"><h2>Revenus des 12 derniers mois (FCFA)</h2>${bars(ov.months.map((m) => ({ l: monthLabel(m.m), v: Number(m.revenue) })), { fmtV: fmt })}</section>
       <div class="grid2">
