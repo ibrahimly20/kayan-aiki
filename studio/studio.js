@@ -8,6 +8,7 @@ import * as store from './store.js';
 import * as LY from './layout.js';
 import { KIT, kitItem } from './uikit.js';
 import { generate, cssFor } from './codegen.js';
+import { KINDS } from './docfields.js';
 
 const TOOL = 'studio';
 const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
@@ -27,7 +28,7 @@ const cctx = cv.getContext('2d'), octx = ov.getContext('2d');
 // ---------- État ----------
 const S = {
   doc: E.newDoc(1080, 1080), assets: {}, sel: null, ids: [], selection: null, selMode: 'rect', wandContig: true, tool: 'select', zoom: 1, tab: 'props',
-  hist: [], hi: -1, pid: null, name: 'Sans titre', crop: false, shapeKind: 'rect',
+  hist: [], hi: -1, pid: null, tpl: null, name: 'Sans titre', crop: false, shapeKind: 'rect',
   pencil: { color: '#111827', width: 10 }, alignRel: 'page', paint: { color: '#087443', useGrad: false, tol: 32 },
   gradTool: E.newGrad('#087443', '#092d22'), brush: { hide: true, size: 80, hard: 0.5, flow: 1 }, maskPaint: false, guides: [], cs: 1, drag: null, focusText: false, saved: new Set(),
 };
@@ -715,6 +716,7 @@ function pagePanel() {
   const d = S.doc, cols = docColors();
   return `${sectionTitle('Couleurs du document')}<p class="small muted" style="margin-bottom:.5rem">Changez une couleur ici : elle est remplacée partout.</p>
     <div class="st-colors">${cols.map((c) => `<input type="color" data-recolor="${c}" value="${c}" aria-label="Couleur ${c}">`).join('') || '<span class="muted small">Aucune couleur.</span>'}</div>
+    ${tplBlock()}
     ${sectionTitle('Fond de la page')}${swatches('bg', d.bg, { none: true, data: 'doc' })}
     ${gradBlock('bg', 'Fond en dégradé')}
     ${sectionTitle('Taille de la page')}
@@ -773,6 +775,7 @@ function frameBlock(L) {
     h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="unframe">Défaire le cadre</button>${L.comp && L.master ? `<button class="st-btn" data-act="updcomp" data-v="${L.comp}">Mettre à jour (${LY.instancesOf(S.doc, L.comp).length})</button>` : L.comp ? '<button class="st-btn" data-act="detach">Détacher</button>' : '<button class="st-btn" data-act="mkcomp">Créer un composant</button>'}</div>`;
   } else h += `<div class="st-grid c2" style="margin-top:.7rem"><button class="st-btn" data-act="wrapframe">${icon('frame')}Dans un cadre</button>${L.parent ? '<button class="st-btn" data-act="unparent">Sortir du cadre</button>' : '<span></span>'}</div>`;
   if (isInst && !L.frame) h += '<p class="small muted" style="margin-top:.5rem">Ce calque fait partie d’une instance : modifiez le composant d’origine puis mettez à jour pour répercuter les changements.</p>';
+  if (S.tpl) h += `<label class="inline" style="margin-top:.6rem"><input type="checkbox" data-k="every" data-t="bool" ${L.every ? 'checked' : ''}>Répéter sur chaque page</label>`;
   h += `<button class="st-btn" data-act="exportsel" style="width:100%;margin-top:.7rem">${icon('download')}Exporter cet élément en PNG</button>`;
   h += `${sectionTitle('Code CSS de cet élément')}<textarea readonly rows="6" class="st-code" id="css-out">${esc(cssFor(S.doc, L))}</textarea><button class="st-btn" data-act="copycss" style="margin-top:.4rem">Copier le CSS</button>`;
   return h;
@@ -838,6 +841,17 @@ $('#b-code').onclick = codeModal;
 function recolor(from, to) {
   const re = new RegExp(`"${from.replace('#', '#')}"`, 'gi');
   S.doc = JSON.parse(JSON.stringify(S.doc).replace(re, `"${to}"`)); commit(); renderPanel(); invalidate();
+}
+function tplBlock() {
+  const k = S.tpl && S.tpl.kind;
+  const kinds = Object.entries(KINDS).map(([id, v]) => `<option value="${id}" ${k === id ? 'selected' : ''}>${v.label}</option>`).join('');
+  const fields = k ? `<p class="small muted" style="margin:.6rem 0 .4rem">Touchez un champ pour l’ajouter sur la page. Il sera remplacé par les informations saisies.</p>
+    <div class="st-grid c2">${KINDS[k].fields.map(([key, label]) => `<button class="st-btn" data-act="tplfield" data-v="${key}">{{${key}}}</button>`).join('')}
+    ${k === 'carte' ? `<button class="st-btn" data-act="tplqr">QR code</button>` : ''}${k === 'cv' || k === 'lettre' || k === 'texte' ? '<button class="st-btn" data-act="tplfield" data-v="page">{{page}}</button><button class="st-btn" data-act="tplfield" data-v="pages">{{pages}}</button>' : ''}</div>
+    <p class="small muted" style="margin-top:.6rem">${k === 'lettre' ? 'Le champ {{corps}} reçoit le texte de la lettre.' : k === 'texte' ? 'Le champ {{contenu}} se répartit sur plusieurs pages si besoin.' : ''}</p>
+    <div class="st-grid c2" style="margin-top:.6rem"><a class="st-btn" href="../documents/?type=${k}" style="text-decoration:none">Ouvrir dans Documents</a><button class="st-btn danger" data-act="tploff">Retirer</button></div>` : '';
+  return `${sectionTitle('Modèle réutilisable')}<p class="small muted" style="margin-bottom:.5rem">Faites de ce projet un modèle de CV, de lettre, de carte de visite ou de texte. Il apparaîtra dans l’outil Documents.</p>
+    <label>Type de modèle<select id="tpl-kind"><option value="">Pas un modèle</option>${kinds}</select></label>${fields}`;
 }
 function docColors() {
   const set = new Map(); const add = (c) => { if (/^#[0-9a-f]{6}$/i.test(c || '')) set.set(c.toLowerCase(), (set.get(c.toLowerCase()) || 0) + 1); };
@@ -948,6 +962,7 @@ panel.addEventListener('input', (e) => {
 panel.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'align-rel') { S.alignRel = el.value; return; }
+  if (el.id === 'tpl-kind') { S.tpl = el.value ? { kind: el.value } : null; scheduleSave(true); renderPanel(); toast(el.value ? 'Ce projet est maintenant un modèle.' : 'Ce projet n’est plus un modèle.'); return; }
   if (el.dataset.recolor) { recolor(el.dataset.recolor, el.value); return; }
   if (el.dataset.lay) { commit(); return; }
   if (el.dataset.k === 'autoW' || el.dataset.k === 'tag') { commit(); renderPanel(); invalidate(); return; }
@@ -979,6 +994,9 @@ panel.addEventListener('click', (e) => {
     if (act === 'updcomp') { const n = LY.updateInstances(S.doc, v); commit(); renderPanel(); invalidate(); toast(n ? `${n} instance(s) mise(s) à jour.` : 'Aucune instance à mettre à jour.'); return; }
     if (act === 'framepreset') { const sz = E.PAGE_SIZES.find((x) => x.id === v); const F = E.makeLayer('shape', { kind: 'rect', fill: '#ffffff', stroke: '#dde3dc', strokeW: 1, frame: true, x: 40, y: 40, w: sz.w, h: sz.h, name: sz.label }); S.doc.layers.push(F); setTool('select'); setSel([F.id]); commit(); renderPanel(); invalidate(); return; }
     if (act === 'wrapframe' && S.ids.length) { const f = LY.wrapInFrame(S.doc, sels()); setSel([f.id]); commit(); renderPanel(); invalidate(); return; }
+    if (act === 'tpl' + 'off') { S.tpl = null; scheduleSave(true); renderPanel(); return; }
+    if (act === 'tplfield') { const w = Math.min(S.doc.w * 0.6, 700), T = E.makeLayer('text', { text: `{{${v}}}`, x: 60, y: 60 + (S.doc.layers.length % 12) * 50, w, size: Math.round(S.doc.w / 40) + 8, weight: 700, color: '#123c2d', name: v }); S.tab = 'props'; addLayer(T); return; }
+    if (act === 'tplqr') { const sz = Math.round(Math.min(S.doc.w, S.doc.h) * 0.3), Q = E.makeLayer('shape', { kind: 'rect', fill: '#e6f3ec', stroke: '#087443', strokeW: 3, x: S.doc.w - sz - 60, y: 60, w: sz, h: sz, qr: true, name: 'QR code' }); S.tab = 'props'; addLayer(Q); return; }
     if (act === 'exportsel') { exportSelection(); return; }
     if (act === 'copycss') { const t = $('#css-out'); if (t) { t.select(); try { navigator.clipboard.writeText(t.value); toast('CSS copié.'); } catch { /* sélection faite */ } } return; }
     if (act === 'selmode') { S.selMode = v; renderPanel(); return; }
@@ -1426,7 +1444,7 @@ async function projectsModal() {
 
 // ---------- Projets : ouverture, création, sauvegarde ----------
 function newProject(doc, name) {
-  S.doc = doc; S.assets = {}; S.saved = new Set(); S.selection = null; setSel([]); S.pid = `p${Date.now().toString(36)}`; S.name = name || 'Sans titre';
+  S.doc = doc; S.tpl = null; S.assets = {}; S.saved = new Set(); S.selection = null; setSel([]); S.pid = `p${Date.now().toString(36)}`; S.name = name || 'Sans titre';
   S.zoom = 1; S.crop = false; $('#p-name').value = S.name;
   fit(); resetHistory(); E.prepare(S.doc, invalidate).then(invalidate); setTool('select'); scheduleSave(true);
 }
@@ -1440,7 +1458,7 @@ async function openProject(id) {
     const bmp = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
     S.assets[iid] = { canvas: c, w: c.width, h: c.height, mime: blob.type || 'image/jpeg' }; S.saved.add(iid);
   }
-  S.doc = p.doc; S.pid = id; S.name = p.name; setSel([]); S.zoom = 1; $('#p-name').value = S.name;
+  S.doc = p.doc; S.pid = id; S.name = p.name; S.tpl = p.template || null; setSel([]); S.zoom = 1; $('#p-name').value = S.name;
   fit(); resetHistory(); E.prepare(S.doc, invalidate).then(invalidate); setTool('select');
   try { localStorage.setItem('ka-studio-last', id); } catch { /* stockage indisponible */ }
 }
@@ -1457,7 +1475,7 @@ async function saveNow() {
     }
     const k = 200 / Math.max(S.doc.w, S.doc.h), t = document.createElement('canvas'); t.width = Math.round(S.doc.w * k); t.height = Math.round(S.doc.h * k);
     E.renderDoc(t.getContext('2d'), S.doc, { px: k, assets: S.assets, onAsset: () => {} });
-    await store.saveProject({ id: S.pid, name: S.name, updated: Date.now(), doc: JSON.parse(snap()), thumb: t.toDataURL('image/jpeg', 0.7) }, blobs);
+    await store.saveProject({ id: S.pid, name: S.name, updated: Date.now(), doc: JSON.parse(snap()), thumb: t.toDataURL('image/jpeg', 0.7), template: S.tpl || undefined }, blobs);
     localStorage.setItem('ka-studio-last', S.pid);
   } catch (e) { console.warn('Enregistrement impossible', e); }
 }
@@ -1514,6 +1532,7 @@ function exportModal() {
 (async function init() {
   fit(); resetHistory(); renderPanel();
   let last = null; try { last = localStorage.getItem('ka-studio-last'); } catch { /* ignoré */ }
+  const asked = new URLSearchParams(location.search).get('open'); if (asked) last = asked;
   if (last && store.available()) {
     try { const p = await store.loadProject(last); if (p) { await openProject(last); return; } } catch { /* ignoré */ }
   }

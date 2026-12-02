@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CV, lettre, carte de visite, texte en PDF — Kayan Aiki</title>
+  <meta name="description" content="Créez un CV, une lettre, une carte de visite avec QR code ou un PDF à partir d’un texte, avec des modèles ou le vôtre. Gratuit, sans envoi de fichiers.">
+  <meta name="theme-color" content="#087443">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@400;700&family=Roboto+Slab:wght@400;700&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .wrap.wide { max-width: 1180px; }
+    .dg { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+    .models { display: flex; gap: .6rem; overflow-x: auto; padding: .2rem .1rem .7rem; }
+    .models button { flex: none; width: 112px; border: 2px solid var(--rule); border-radius: 12px; background: var(--paper); padding: .35rem; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 700; color: var(--text); }
+    .models button.on { border-color: var(--ink); color: var(--ink); }
+    .models canvas, .models img { width: 100%; height: 116px; object-fit: contain; display: block; background: #f1f3ee; border-radius: 6px; margin-bottom: .3rem; }
+    .models .mine { border-style: dashed; }
+    .fields label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9rem; }
+    .fields textarea { min-height: 96px; resize: vertical; }
+    .fields textarea.big { min-height: 220px; }
+    .prev { position: sticky; top: 1rem; }
+    .stage { background: #e4e9e2; border-radius: var(--radius); padding: 1rem; display: grid; place-items: center; min-height: 320px; }
+    .stage canvas { max-width: 100%; height: auto; box-shadow: 0 10px 30px -12px rgba(9,45,34,.45); background: #fff; }
+    .pgnav { display: flex; gap: .4rem; justify-content: center; margin: .7rem 0; flex-wrap: wrap; }
+    .pgnav button { min-width: 38px; }
+    .pgnav .on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    @media (max-width: 860px) { .dg { grid-template-columns: 1fr; } .prev { position: static; } }
+  </style>
+</head>
+<body>
+  <main class="wrap wide">
+    <h1>CV, lettres, cartes de visite et PDF</h1>
+    <p class="lead">Choisissez un modèle, remplissez les champs, téléchargez le PDF. Vous pouvez aussi créer votre propre modèle dans le Studio et le réutiliser ici.</p>
+    <p class="privacy"><span data-icon="lock"></span>Vos informations restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+    <div class="tabs" role="tablist" id="kinds">
+      <button type="button" class="active" data-kind="cv"><span data-icon="file"></span>CV</button>
+      <button type="button" data-kind="lettre"><span data-icon="mail"></span>Lettre</button>
+      <button type="button" data-kind="carte"><span data-icon="tag"></span>Carte de visite</button>
+      <button type="button" data-kind="texte"><span data-icon="type"></span>Texte en PDF</button>
+    </div>
+    <div class="dg">
+      <div>
+        <div class="card">
+          <h2>Modèle</h2>
+          <div class="models" id="models"></div>
+          <div class="row" style="margin-top:.2rem">
+            <button class="btn sm" id="custom" type="button"><span data-icon="studio"></span>Personnaliser dans le Studio</button>
+            <button class="btn sm" id="clear" type="button">Vider les champs</button>
+          </div>
+          <p class="small muted" id="mine-note" style="margin:.6rem 0 0"></p>
+        </div>
+        <div class="card fields" id="fields"></div>
+      </div>
+      <div class="prev">
+        <div class="stage"><canvas id="cv" width="10" height="10"></canvas></div>
+        <div class="pgnav" id="pgnav"></div>
+        <label class="inline" id="sheet-opt" hidden><input type="checkbox" id="sheet"> Planche A4 de 10 cartes (à découper)</label>
+        <div class="row" style="margin-top:.7rem">
+          <button class="btn primary big" id="dl-pdf" type="button"><span data-icon="download"></span>Télécharger le PDF</button>
+          <button class="btn" id="dl-png" type="button">Image PNG</button>
+        </div>
+        <p class="small muted" id="msg"></p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="documents.js"></script>
+</body>
+</html>
