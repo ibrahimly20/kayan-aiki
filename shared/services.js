@@ -26,15 +26,23 @@ function closedPage(title, text, isAdmin) {
   const d = document.createElement('div');
   d.className = 'ka-closed';
   d.innerHTML = `<div class="ka-closed-box"><h1>${esc(title)}</h1><p>${esc(text)}</p>
-    <p><a class="btn primary" href="${ROOT}">Retour à l’accueil</a></p></div>`;
+    <p><a href="${ROOT}">Retour à l’accueil</a></p></div>`;
   document.body.append(d);
   document.body.style.overflow = 'hidden';
+}
+
+function loadCss() {
+  if (document.querySelector('link[data-overlays]')) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = new URL('./overlays.css', import.meta.url).href; l.dataset.overlays = '';
+  document.head.append(l);
 }
 
 export async function applyGate() {
   let s, acc;
   try { [s, acc] = await Promise.all([getSettings(), getAccount()]); } catch { return; }
   const admin = !!acc?.is_admin;
+  loadCss();
   const off = new Set(s.disabled_services || []);
   const seg = currentService();
 

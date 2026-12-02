@@ -49,6 +49,12 @@ const TOURS = {
 };
 
 const NEEDS_ACCOUNT = new Set(['caisse', 'facturo']);
+function loadCss() {
+  if (document.querySelector('link[data-tips]')) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = new URL('./tips.css', import.meta.url).href; l.dataset.tips = '';
+  document.head.append(l);
+}
 const flag = (k) => `ka-tour-${k}`;
 const isVisible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 let current = null;
@@ -66,6 +72,7 @@ export function hasTour(seg) { return !!TOURS[seg]; }
 export function runTour(seg, { user = null, mark = true } = {}) {
   const steps = TOURS[seg];
   if (!steps || current) return;
+  loadCss();
   let i = 0;
   const root = document.createElement('div');
   root.className = 'tip';
@@ -91,7 +98,7 @@ export function runTour(seg, { user = null, mark = true } = {}) {
     const st = steps[i], last = i === steps.length - 1, el = st.sel ? document.querySelector(st.sel) : null;
     if (isVisible(el)) el.scrollIntoView({ block: 'center', behavior: 'instant' in window ? 'instant' : 'auto' });
     card.innerHTML = `<div class="tip-count">${i + 1} sur ${steps.length}</div><h3>${esc(st.t)}</h3><p>${esc(st.d)}</p>
-      <div class="tip-nav"><button type="button" class="tip-skip" data-skip>${last ? '' : 'Passer'}</button>${i ? '<button type="button" class="btn sm" data-back>Retour</button>' : ''}<button type="button" class="btn primary sm" data-next>${last ? 'Compris' : 'Suivant'}</button></div>`;
+      <div class="tip-nav"><button type="button" class="tip-skip" data-skip>${last ? '' : 'Passer'}</button>${i ? '<button type="button" class="tip-btn" data-back>Retour</button>' : ''}<button type="button" class="tip-btn pri" data-next>${last ? 'Compris' : 'Suivant'}</button></div>`;
     place();
     requestAnimationFrame(place);
     card.querySelector('[data-next]').focus({ preventScroll: true });
@@ -118,6 +125,7 @@ export function runTour(seg, { user = null, mark = true } = {}) {
 function addHelpButton(seg) {
   const host = document.querySelector('.ka-top') || document.querySelector('#nav');
   if (!host || host.querySelector('.ka-help')) return;
+  loadCss();
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'ka-help no-print'; b.title = 'Aide : visite guidée de cet outil'; b.setAttribute('aria-label', 'Aide : visite guidée de cet outil');
   b.innerHTML = icon('info');
