@@ -62,9 +62,19 @@
         </label>
       </div>
       <div id="result" class="result" hidden style="margin-top:1rem"></div>
+      <div id="ocr-box" class="card" hidden style="margin-top:1rem;background:#fbfcfa">
+        <h3 style="margin:0 0 .5rem">Texte du document</h3>
+        <textarea id="ocr-text" rows="10" aria-label="Texte reconnu"></textarea>
+        <p class="small muted">Relisez toujours le texte : la reconnaissance peut se tromper sur les petits caractères et l’écriture manuscrite.</p>
+        <div class="row end"><button id="ocr-copy" class="btn" type="button"><span data-icon="copy"></span>Copier</button><button id="ocr-txt" class="btn" type="button"><span data-icon="download"></span>Fichier .txt</button></div>
+      </div>
       <div class="row end" style="margin-top:1rem">
         <button id="clear" class="btn danger" type="button"><span data-icon="trash"></span>Tout effacer</button>
         <button id="share" class="btn" type="button" hidden><span data-icon="share"></span>Partager</button>
+        <label class="inline" style="margin-right:auto">Langue
+          <select id="ocr-lang" aria-label="Langue du texte"><option value="fra">Français</option><option value="fra+eng">Français et anglais</option><option value="eng">Anglais</option><option value="ara">Arabe</option><option value="fra+ara">Français et arabe</option></select>
+        </label>
+        <button id="ocr" class="btn" type="button"><span data-icon="type"></span>Extraire le texte</button>
         <button id="export" class="btn primary big" type="button"><span data-icon="download"></span>Créer le PDF</button>
       </div>
     </section>
@@ -92,5 +102,6 @@
   </div>
 
   <script type="module" src="scanner.js"></script>
+  <script type="module" src="ocr.js"></script>
 </body>
 </html>

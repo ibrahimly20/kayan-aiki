@@ -7,7 +7,7 @@ const T = (text, o = {}) => makeLayer('text', { text, font: F, size: 24, weight:
 const R = (o) => makeLayer('shape', { kind: 'rect', fill: G, ...o });
 const stack = (o, ...kids) => {
   const f = makeLayer('shape', { kind: 'rect', fill: '', frame: true, name: 'Bloc', layout: { dir: 'col', gap: 14, pad: 0, align: 'start', justify: 'start', fit: 'hug' }, w: 100, h: 100, ...o });
-  const out = [f]; for (const k of kids) { k.parent = f.id; out.push(k); } return out;
+  const out = [f]; for (const k of kids) { if (k.parent == null) k.parent = f.id; out.push(k); } return out;
 };
 const doc = (w, h, bg, layers) => { const d = newDoc(w, h, bg); d.layers = layers.flat(); return d; };
 const title = (text, x, o = {}) => T(text, { size: 22, weight: 800, color: G, w: 360, needs: o.needs, ...o });
@@ -127,7 +127,36 @@ const carteQr = () => [
   doc(1050, 600, G, [makeLayer('icon', { name: 'star', color: Y, x: 485, y: 150, w: 80, h: 80 }), T('{{entreprise}}', { x: 70, y: 270, w: 910, size: 64, weight: 800, color: W, align: 'center' }), T('{{adresse}}', { x: 70, y: 400, w: 910, size: 28, color: '#cfe8da', align: 'center' })]),
 ];
 
+
+/* ---------- Courriers administratifs et reçus ---------- */
+const sign = (w, extra = []) => [T('{{lieu}}, le {{date}}', { size: 24, align: 'right', w, color: MUTED }), ...extra, T('Signature', { size: 24, weight: 700, align: 'right', w })];
+const twoSign = (w, a, b) => stack({ w, layout: { dir: 'row', gap: 40, pad: 0, align: 'start', justify: 'start', fit: 'hug' } }, T(a, { size: 24, weight: 700, w: (w - 40) / 2 }), T(b, { size: 24, weight: 700, w: (w - 40) / 2, align: 'right' }));
+const para = (text, w, o = {}) => T(text, { size: 28, lh: 1.6, w, ...o });
+const CONTENT = {
+  recu: (w) => [T('Reçu n° {{numero}}', { size: 28, weight: 700, color: G, w }), T('Bon pour {{montant_fmt}} FCFA', { size: 48, weight: 800, w }),
+    para('Je soussigné(e) {{recu_par}}, reconnais avoir reçu de {{recu_de}} la somme de {{montant_fmt}} francs CFA ({{montant_lettres}}), au titre de : {{motif}}.\n\nMode de paiement : {{mode}}.', w), ...sign(w)],
+  attestation: (w) => [para('Je soussigné(e) {{attestant}}, {{qualite}}, atteste que {{beneficiaire}}, né(e) le {{naissance}} à {{lieu_naissance}}, {{objet}}\n\nCette attestation est délivrée à l’intéressé(e) pour servir et valoir ce que de droit.', w), ...sign(w)],
+  procuration: (w) => [para('Je soussigné(e) {{mandant}}, né(e) le {{naissance}}, demeurant à {{adresse}}, titulaire de la pièce d’identité suivante : {{piece}},\n\ndonne par la présente procuration à {{mandataire}}, titulaire de la pièce d’identité suivante : {{piece2}}, afin de {{objet}}\n\nLa présente procuration est valable {{duree}}.\n\nFait pour servir et valoir ce que de droit.', w), ...sign(w, [T('Signature précédée de la mention « Bon pour pouvoir »', { size: 22, align: 'right', color: MUTED, w })])],
+  dette: (w) => [para('Je soussigné(e) {{debiteur}}, titulaire de la pièce d’identité suivante : {{d_piece}}, reconnais devoir à {{creancier}} la somme de {{montant_fmt}} francs CFA ({{montant_lettres}}).\n\nJe m’engage à rembourser cette somme {{echeance}}.\n\n{{modalites}}\n\nFait en deux exemplaires, pour servir et valoir ce que de droit.', w),
+    T('{{lieu}}, le {{date}}', { size: 24, align: 'right', w, color: MUTED }), twoSign(w, 'Le créancier\n{{creancier}}', 'Le débiteur\n{{debiteur}}\n(précédé de « Lu et approuvé »)')].flat(),
+  livraison: (w) => [T('N° {{numero}}  ·  {{date}}', { size: 26, weight: 700, color: G, w }), T('Expéditeur : {{societe}}\nClient : {{client}}\nAdresse de livraison : {{adresse}}', { size: 27, lh: 1.55, w }),
+    R({ w, h: 4, fill: G }),
+    stack({ w, layout: { dir: 'row', gap: 20, pad: 0, align: 'start', justify: 'start', fit: 'hug' } }, T('Désignation', { size: 24, weight: 800, color: G, w: w - 220 }), T('Quantité', { size: 24, weight: 800, color: G, w: 200, align: 'right' })),
+    stack({ w, layout: { dir: 'row', gap: 20, pad: 0, align: 'start', justify: 'start', fit: 'hug' } }, T('{{art_noms}}', { size: 27, lh: 1.7, w: w - 220 }), T('{{art_qtes}}', { size: 27, lh: 1.7, w: 200, align: 'right' })),
+    R({ w, h: 2, fill: SOFT }), T('Remarques : {{remarques}}', { size: 24, color: MUTED, w }),
+    twoSign(w, 'Le livreur\n{{livreur}}', 'Le client\n(nom, date et signature)')].flat(),
+};
+const TITLE = { recu: 'REÇU DE PAIEMENT', attestation: 'ATTESTATION', procuration: 'PROCURATION', dette: 'RECONNAISSANCE DE DETTE', livraison: 'BON DE LIVRAISON' };
+const adminClassic = (kind) => () => [doc(1240, 1754, W, [
+  stack({ x: 110, y: 110, w: 1020, layout: { dir: 'col', gap: 22, pad: 0, align: 'start', justify: 'start', fit: 'hug' } },
+    T(TITLE[kind], { size: 54, weight: 800, align: 'center', w: 1020 }), R({ w: 1020, h: 5, fill: Y }), ...CONTENT[kind](1020))])];
+const adminModern = (kind) => () => [doc(1240, 1754, W, [
+  R({ x: 0, y: 0, w: 1240, h: 250, fill: G }), R({ x: 0, y: 250, w: 1240, h: 10, fill: Y }), T(TITLE[kind], { x: 90, y: 90, w: 1060, size: 56, weight: 800, color: W }),
+  stack({ x: 90, y: 330, w: 1060, layout: { dir: 'col', gap: 22, pad: 0, align: 'start', justify: 'start', fit: 'hug' } }, ...CONTENT[kind](1060))])];
+const adminModels = (kind) => [{ id: `${kind}-classic`, label: 'Classique', build: adminClassic(kind) }, { id: `${kind}-modern`, label: 'Moderne', build: adminModern(kind) }];
+
 export const MODELS = {
+  recu: adminModels('recu'), attestation: adminModels('attestation'), procuration: adminModels('procuration'), dette: adminModels('dette'), livraison: adminModels('livraison'),
   cv: [{ id: 'cv-side', label: 'Barre latérale', build: () => [cvSide()] }, { id: 'cv-classic', label: 'Classique', build: () => [cvClassic()] }, { id: 'cv-band', label: 'Bandeau', build: () => [cvBand()] }],
   lettre: [{ id: 'l-classic', label: 'Classique', build: () => [lettreClassic()] }, { id: 'l-modern', label: 'Moderne', build: () => [lettreModern()] }, { id: 'l-center', label: 'En-tête centré', build: () => [lettreCentered()] }],
   carte: [{ id: 'c-modern', label: 'Moderne', build: carteModern }, { id: 'c-sober', label: 'Sobre', build: carteSober }, { id: 'c-dark', label: 'Foncée', build: carteDark }, { id: 'c-qr', label: 'Avec QR code', build: carteQr }],

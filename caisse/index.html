@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caisse et stock simples pour commerçants</title>
+  <meta name="description" content="Enregistrez vos ventes, suivez votre stock et vos dépenses, et voyez votre bénéfice du jour ou du mois. Gratuit, sur téléphone, vos données restent sur votre appareil.">
+  <meta name="theme-color" content="#087443">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    .wrap.wide { max-width: 1100px; }
+    .tabs { max-width: 100%; overflow-x: auto; }
+    .sale { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 1.2rem; align-items: start; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; }
+    .tile { text-align: left; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); padding: .8rem; cursor: pointer; font: inherit; color: var(--text); display: grid; gap: .2rem; }
+    .tile:hover { border-color: var(--ink); }
+    .tile b { font-size: .95rem; line-height: 1.2; }
+    .tile span { color: var(--ink); font-weight: 700; }
+    .tile small { color: var(--muted); }
+    .tile.low small { color: var(--danger); font-weight: 700; }
+    .tile:disabled { opacity: .45; cursor: not-allowed; }
+    .ticket { position: sticky; top: 1rem; }
+    .line { display: grid; grid-template-columns: 1fr auto auto; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+    .qty { display: inline-flex; align-items: center; border: 1px solid var(--rule-strong); border-radius: 10px; overflow: hidden; }
+    .qty button { border: 0; background: #f4f6f2; width: 32px; height: 32px; cursor: pointer; font-size: 1.1rem; }
+    .qty span { min-width: 30px; text-align: center; font-weight: 700; }
+    .total { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: 800; margin: .8rem 0; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: .7rem; }
+    .modes button { border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--paper); padding: .55rem .3rem; font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; }
+    .modes button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .7rem; margin: 1rem 0; }
+    .stat { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); padding: .9rem 1rem; }
+    .stat small { color: var(--muted); display: block; }
+    .stat b { font-size: 1.5rem; display: block; margin-top: .2rem; }
+    .stat.good b { color: var(--ink); } .stat.bad b { color: var(--danger); }
+    table.t { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    table.t th, table.t td { padding: .5rem .4rem; border-bottom: 1px solid var(--rule); text-align: left; }
+    table.t td.n, table.t th.n { text-align: right; white-space: nowrap; }
+    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+    .form label { font-weight: 600; font-size: .88rem; }
+    .low-badge { color: var(--danger); font-weight: 700; }
+    .chart { width: 100%; height: 150px; }
+    @media (max-width: 860px) { .sale { grid-template-columns: 1fr; } .ticket { position: static; } }
+  </style>
+</head>
+<body>
+  <main class="wrap wide">
+    <h1>Caisse et stock</h1>
+    <p class="lead">Notez vos ventes en quelques touches, suivez le stock et les dépenses, et voyez ce que vous gagnez vraiment.</p>
+    <p class="privacy"><span data-icon="lock"></span>Vos données restent sur cet appareil. Pensez à faire une sauvegarde de temps en temps (onglet Bilan).</p>
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" class="active" data-t="sale"><span data-icon="bag"></span>Vente</button>
+      <button type="button" data-t="products"><span data-icon="tag"></span>Produits</button>
+      <button type="button" data-t="credit"><span data-icon="user"></span>Crédits</button>
+      <button type="button" data-t="expenses"><span data-icon="receipt"></span>Dépenses</button>
+      <button type="button" data-t="report"><span data-icon="sliders"></span>Bilan</button>
+    </div>
+    <section id="v-sale"></section>
+    <section id="v-products" hidden></section>
+    <section id="v-credit" hidden></section>
+    <section id="v-expenses" hidden></section>
+    <section id="v-report" hidden></section>
+  </main>
+  <script type="module" src="caisse.js"></script>
+</body>
+</html>

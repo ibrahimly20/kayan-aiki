@@ -12,7 +12,7 @@ const TOOL = 'scanner';
 mountHeader({ title: 'Scanner PDF', tool: TOOL });
 
 const $ = (s) => document.querySelector(s);
-const pages = []; // { src: ImageData-like, corners, filter, out: canvas }
+export const pages = []; // { src: ImageData-like, corners, filter, out: canvas }
 let lastFile = null;
 
 // ---------- Chargement des images ----------

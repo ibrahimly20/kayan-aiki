@@ -33,6 +33,9 @@
   <link rel="stylesheet" href="../shared/base.css">
   <style>
     .wrap.wide { max-width: 1180px; }
+    #kinds, #admin-types { max-width: 100%; overflow-x: auto; }
+    #admin-types { background: var(--ink-soft); }
+    #admin-types button.active { background: var(--ink-dark); }
     .dg { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
     .models { display: flex; gap: .6rem; overflow-x: auto; padding: .2rem .1rem .7rem; }
     .models button { flex: none; width: 112px; border: 2px solid var(--rule); border-radius: 12px; background: var(--paper); padding: .35rem; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 700; color: var(--text); }
@@ -61,7 +64,9 @@
       <button type="button" data-kind="lettre"><span data-icon="mail"></span>Lettre</button>
       <button type="button" data-kind="carte"><span data-icon="tag"></span>Carte de visite</button>
       <button type="button" data-kind="texte"><span data-icon="type"></span>Texte en PDF</button>
+      <button type="button" data-kind="recu" data-group="admin"><span data-icon="receipt"></span>Courriers et reçus</button>
     </div>
+    <div class="tabs sub" id="admin-types" hidden></div>
     <div class="dg">
       <div>
         <div class="card">

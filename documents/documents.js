@@ -1,7 +1,7 @@
 import { mountHeader, consumeUse, toast, downloadBlob, esc, hydrateIcons } from '../shared/account.js';
 import * as store from '../studio/store.js';
 import * as E from '../studio/engine.js';
-import { KINDS, today } from '../studio/docfields.js';
+import { KINDS, today, derive, ADMIN_KINDS } from '../studio/docfields.js';
 import { MODELS } from './models.js';
 import { buildPages, renderPage, cardSheet } from './docgen.js';
 
@@ -53,7 +53,7 @@ async function thumb(m) {
   const key = `${S.kind}:${m.id}`;
   if (!thumbCache[key]) {
     try {
-      const pages = await buildPages(m.build(), defaults(S.kind), S.assets);
+      const pages = await buildPages(m.build(), derive(S.kind, defaults(S.kind)), S.assets);
       const full = renderPage(pages[0], S.assets, 0.2), c = document.createElement('canvas'); c.width = full.width; c.height = full.height; c.getContext('2d').drawImage(full, 0, 0);
       thumbCache[key] = c;
     } catch { return null; }
@@ -75,7 +75,7 @@ const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 350); 
 async function refresh() {
   const my = ++S.seq;
   try {
-    const pages = await buildPages(await templatesOf(S.model), S.values, S.assets, () => {});
+    const pages = await buildPages(await templatesOf(S.model), derive(S.kind, S.values), S.assets, () => {});
     if (my !== S.seq) return;
     S.pages = pages; S.canvases = pages.map((p) => renderPage(p, S.assets, S.kind === 'carte' ? 1 : 1));
     S.cur = Math.min(S.cur, pages.length - 1); show();
@@ -93,11 +93,15 @@ $('#pgnav').addEventListener('click', (e) => { const b = e.target.closest('[data
 // ---------- Onglets ----------
 async function setKind(kind) {
   S.kind = kind; S.values = loadValues(kind); S.cur = 0; S.model = null;
-  document.querySelectorAll('#kinds button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+  const adm = ADMIN_KINDS.includes(kind);
+  document.querySelectorAll('#kinds button').forEach((b) => b.classList.toggle('active', b.dataset.group === 'admin' ? adm : b.dataset.kind === kind));
+  const sub = $('#admin-types'); sub.hidden = !adm;
+  if (adm) sub.innerHTML = ADMIN_KINDS.map((k) => `<button type="button" data-kind="${k}" class="${k === kind ? 'active' : ''}">${KINDS[k].label}</button>`).join('');
   $('#sheet-opt').hidden = kind !== 'carte';
   S.mine = await myModels(kind); drawFields(); await drawModels(); refresh();
 }
-$('#kinds').addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) setKind(b.dataset.kind); });
+const pick = (e) => { const b = e.target.closest('[data-kind]'); if (b) setKind(b.dataset.kind === 'recu' && b.dataset.group === 'admin' && ADMIN_KINDS.includes(S.kind) ? S.kind : b.dataset.kind); };
+$('#kinds').addEventListener('click', pick); $('#admin-types').addEventListener('click', pick);
 
 // ---------- Export ----------
 const pdfLib = () => import(PDFLIB);

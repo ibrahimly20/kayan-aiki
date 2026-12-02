@@ -9,13 +9,15 @@ const E = (o) => makeLayer('shape', { kind: 'ellipse', ...o });
 const I = (name, o) => makeLayer('icon', { name, ...o });
 
 import { MORE_BUILDER } from './templates-more.js';
+import { FAIREPART_BUILDER } from './templates-fairepart.js';
 import { landingTemplate, kitItem } from './uikit.js';
 import { reflow } from './layout.js';
 const MORE = MORE_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WHITE });
+const FAIREPART = FAIREPART_BUILDER({ T, R, E, I, doc, BLUE, NAVY, SKY, ORANGE, INK, WHITE });
 
 function doc(w, h, bg, layers) { const d = newDoc(w, h, bg); d.layers = layers; return d; }
 
-export const CATEGORIES = ['Commerce', 'Événements', 'Fêtes', 'Emploi et études', 'Professionnel', 'Réseaux sociaux', 'Web et interface'];
+export const CATEGORIES = ['Commerce', 'Événements', 'Fêtes', 'Emploi et études', 'Professionnel', 'Faire-part', 'Réseaux sociaux', 'Web et interface'];
 
 export const TEMPLATES = [
   {
@@ -131,6 +133,7 @@ export const TEMPLATES = [
     },
   },
   ...MORE,
+  ...FAIREPART,
   {
     cat: 'Web et interface', id: 'web-landing', label: 'Page d’accueil web', w: 1440, h: 1000,
     build: () => { const d = doc(1440, 1000, WHITE, landingTemplate()); const r = d.layers[0]; r.x = 120; r.y = 0; reflow(d); return d; },

@@ -41,6 +41,7 @@
     <div class="tabs" role="tablist">
       <button type="button" class="active" data-tab="pdf"><span data-icon="file"></span>PDF</button>
       <button type="button" data-tab="img"><span data-icon="image"></span>Images</button>
+      <button type="button" data-tab="form"><span data-icon="idcard"></span>Photo pour formulaire</button>
       <button type="button" data-tab="video"><span data-icon="video"></span>Vidéo</button>
     </div>
 
@@ -104,6 +105,44 @@
       </div>
     </section>
 
+    <!-- Photo pour formulaire -->
+    <section id="tab-form" hidden>
+      <div class="drop" id="form-drop">
+        <div class="drop-icon" data-icon="idcard"></div>
+        <label class="btn primary big">Choisir une photo ou un scan<input id="form-file" type="file" accept="image/*" hidden></label>
+        <div class="small muted">Pour un concours, une bourse, un visa ou une inscription en ligne</div>
+      </div>
+      <div class="card" id="form-panel" hidden style="margin-top:1rem">
+        <div class="grid2">
+          <label>Dimensions demandées
+            <select id="form-preset">
+              <option value="200x200">Photo 200 × 200 px</option>
+              <option value="413x531">Photo 35 × 45 mm (413 × 531 px)</option>
+              <option value="600x600">Passeport 600 × 600 px</option>
+              <option value="300x400">Photo 300 × 400 px</option>
+              <option value="150x200">Petite photo 150 × 200 px</option>
+              <option value="300x100">Signature 300 × 100 px</option>
+              <option value="800x500">Pièce d’identité 800 × 500 px</option>
+              <option value="custom">Autres dimensions…</option>
+            </select>
+          </label>
+          <label>Poids maximal
+            <select id="form-kb"><option value="20">20 Ko</option><option value="50">50 Ko</option><option value="100" selected>100 Ko</option><option value="200">200 Ko</option><option value="500">500 Ko</option><option value="1024">1 Mo</option></select>
+          </label>
+        </div>
+        <div class="grid2" id="form-custom" hidden>
+          <label>Largeur (px)<input type="number" id="form-w" min="20" max="4000" value="300"></label>
+          <label>Hauteur (px)<input type="number" id="form-h" min="20" max="4000" value="400"></label>
+        </div>
+        <div class="tabs" id="form-mode" style="margin:.2rem 0 .6rem"><button type="button" class="active" data-m="crop">Recadrer</button><button type="button" data-m="fit">Tout garder (fond blanc)</button></div>
+        <div style="display:grid;place-items:center;background:#e4e9e2;border-radius:12px;padding:.8rem"><canvas id="form-cv" style="max-width:100%;touch-action:none;cursor:grab;background:#fff"></canvas></div>
+        <label>Zoom <input type="range" id="form-zoom" min="1" max="3" step="0.01" value="1"></label>
+        <p class="small muted">Faites glisser l’image pour la cadrer. Les dimensions restent exactes : seul le poids est réglé.</p>
+        <p id="form-info" class="small"></p>
+        <div class="row end"><button class="btn primary big" id="form-go" type="button"><span data-icon="download"></span>Télécharger</button></div>
+      </div>
+    </section>
+
     <!-- Vidéo -->
     <section id="tab-video" hidden>
       <div class="drop" id="vid-drop">
@@ -144,5 +183,6 @@
     </section>
   </main>
   <script type="module" src="compress.js"></script>
+  <script type="module" src="formphoto.js"></script>
 </body>
 </html>

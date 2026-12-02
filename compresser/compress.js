@@ -15,12 +15,13 @@ mountHeader({ title: 'Compresser', tool: 'pdf' });
 const $ = (s) => document.querySelector(s);
 
 // ---------- Onglets ----------
-document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
+document.querySelectorAll('.tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
   $('#tab-pdf').hidden = b.dataset.tab !== 'pdf';
   $('#tab-img').hidden = b.dataset.tab !== 'img';
+  $('#tab-form').hidden = b.dataset.tab !== 'form';
   $('#tab-video').hidden = b.dataset.tab !== 'video';
-  setHeaderTool(b.dataset.tab === 'img' ? 'pdf' : b.dataset.tab);
+  setHeaderTool(b.dataset.tab === 'img' || b.dataset.tab === 'form' ? 'pdf' : b.dataset.tab);
 }));
 
 function bindDrop(zone, onFile) {
