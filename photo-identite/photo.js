@@ -1,13 +1,14 @@
-import { mountHeader, consumeUse, toast, downloadBlob, canShareFile, shareFile } from '../shared/account.js';
+import { mountHeader, consumeUse, toast, downloadBlob, canShareFile, shareFile, getAccount, requirePro } from '../shared/account.js';
 import { PRESETS, mmToPx, sheetLayout, setJpegDpi, guideLines } from './photo-core.js';
-import { refine, resizeBilinear, foregroundColors, compose } from './matte.js';
+import { refine, resizeBilinear, foregroundColors, compose, morph, feather, proParams } from './matte.js';
 
 const TOOL = 'photo';
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const MAX_SRC = 1800;
-const MASK_SIZE = 1000; // côté long du masque affiné
+const MASK_SIZE = 1000; // côté long du masque affiné (gratuit)
+const MASK_SIZE_PRO = 1600; // mode haute précision (Pro)
 
 mountHeader({ title: 'Photo d’identité', tool: TOOL });
 
@@ -26,6 +27,9 @@ const st = {
   undo: [],       // retouches du masque
   brush: { on: false, mode: 'erase', size: 28, x: -1, y: -1 },
   check: false,   // contrôle sur fond vif
+  pro: false,     // abonné Pro : détourage détaillé et réglages
+  prior: null,    // confiance du modèle à la taille du masque
+  opts: { precise: false, detail: 50, shift: 0, soft: 0, spill: 100 },
   bg: 'original',
   zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0,
   charged: false,
@@ -63,7 +67,7 @@ async function loadFile(file) {
   c.height = Math.round(source.height * s);
   c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
   source.close?.();
-  Object.assign(st, { src: c, mask: null, cut: null, guide: null, fg: null, undo: [], zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0, charged: false, lastFile: null });
+  Object.assign(st, { src: c, mask: null, cut: null, guide: null, fg: null, prior: null, undo: [], zoom: 1, angle: 0, ox: 0, oy: 0, bright: 0, charged: false, lastFile: null });
   $('#zoom').value = 1; $('#angle').value = 0; $('#bright').value = 0;
   $('#share').hidden = true;
   rebuildAdjusted();
@@ -110,7 +114,7 @@ function rebuildCut(refit = false) {
   if (refit || !st.fg) st.fg = foregroundColors(st.guide, alpha);
   const c = st.cut && st.cut.width === w ? st.cut : Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = c.getContext('2d'), img = ctx.createImageData(w, h);
-  compose(st.guide, alpha, st.fg, img.data, st.bright * 1.6);
+  compose(st.guide, alpha, st.fg, img.data, st.bright * 1.6, st.opts.spill / 100);
   ctx.putImageData(img, 0, 0);
   st.cut = c;
 }
@@ -150,6 +154,18 @@ function segment(seg, img) {
   return a;
 }
 
+/** Calcule le masque à partir de la confiance du modèle et des réglages (Pro). */
+function buildMask() {
+  const { width: W, height: H } = st.guide, o = st.opts;
+  let alpha = refine(st.guide, st.prior, { ...proParams(o), lo: 0.22 - o.shift * 0.01, hi: 0.72 - o.shift * 0.01 });
+  alpha = feather(morph(alpha, W, H, Math.round(o.shift / 2)), W, H, o.soft);
+  const mc = st.mask && st.mask.width === W ? st.mask : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const mctx = mc.getContext('2d'), img = mctx.createImageData(W, H);
+  for (let i = 0; i < alpha.length; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255);
+  mctx.putImageData(img, 0, 0);
+  st.mask = mc;
+}
+
 let maskBusy = false;
 async function ensureMask() {
   if (st.mask || maskBusy || !st.src) return;
@@ -158,7 +174,7 @@ async function ensureMask() {
   status.textContent = 'Détourage en cours… (téléchargement de l’outil au premier usage)';
   try {
     const seg = await getSegmenter(), src = st.src;
-    const k = Math.min(1, MASK_SIZE / Math.max(src.width, src.height)), W = Math.round(src.width * k), H = Math.round(src.height * k);
+    const k = Math.min(1, (st.opts.precise ? MASK_SIZE_PRO : MASK_SIZE) / Math.max(src.width, src.height)), W = Math.round(src.width * k), H = Math.round(src.height * k);
     // 1re passe : toute l'image
     const p1 = segment(seg, src);
     let prior = resizeBilinear(p1.conf, p1.w, p1.h, W, H);
@@ -172,15 +188,20 @@ async function ensureMask() {
       const part = resizeBilinear(p2.conf, p2.w, p2.h, cx1 - cx0, cy1 - cy0);
       for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) prior[y * W + x] = part[(y - cy0) * (cx1 - cx0) + (x - cx0)];
     }
+    if (st.opts.precise && x1 > x0 && y1 > y0) {
+      // Haute précision : 3e passe sur la tête seule, pour les cheveux et les oreilles
+      const hx0 = Math.max(0, Math.floor(x0 - (x1 - x0) * 0.1)), hx1 = Math.min(W, Math.ceil(x1 + (x1 - x0) * 0.1)), hy0 = Math.max(0, Math.floor(y0 - (y1 - y0) * 0.08)), hy1 = Math.min(H, Math.ceil(y0 + (y1 - y0) * 0.5));
+      if (hx1 - hx0 > 16 && hy1 - hy0 > 16) {
+        const head = canvasOf(src, hx0 / k, hy0 / k, (hx1 - hx0) / k, (hy1 - hy0) / k, false), p3 = segment(seg, head), part = resizeBilinear(p3.conf, p3.w, p3.h, hx1 - hx0, hy1 - hy0);
+        for (let y = hy0; y < hy1; y++) for (let x = hx0; x < hx1; x++) { const i = y * W + x, v = part[(y - hy0) * (hx1 - hx0) + (x - hx0)]; prior[i] = prior[i] * 0.35 + v * 0.65; }
+      }
+    }
     const gc = document.createElement('canvas');
     gc.width = W; gc.height = H; gc.getContext('2d').drawImage(src, 0, 0, W, H);
     st.guide = gc.getContext('2d').getImageData(0, 0, W, H);
-    const alpha = refine(st.guide, prior);
-    const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
-    const mctx = mc.getContext('2d'), img = mctx.createImageData(W, H);
-    for (let i = 0; i < alpha.length; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255);
-    mctx.putImageData(img, 0, 0);
-    st.mask = mc; st.fg = null; st.undo = [];
+    st.prior = prior;
+    buildMask();
+    st.fg = null; st.undo = [];
     rebuildCut(true);
     status.textContent = 'Fond remplacé. Vérifiez les contours, puis retouchez-les si besoin.';
     $('#touch').hidden = false;
@@ -359,6 +380,37 @@ $('#touch-mode').addEventListener('click', (e) => { const b = e.target.closest('
 $('#touch-size').addEventListener('input', (e) => { st.brush.size = Number(e.target.value); });
 $('#touch-undo').addEventListener('click', () => { const u = st.undo.pop(); if (!u) return; st.mask.getContext('2d').putImageData(u, 0, 0); $('#touch-undo').disabled = !st.undo.length; rebuildCut(true); draw(); });
 $('#touch-check').addEventListener('change', (e) => { st.check = e.target.checked; draw(); });
+
+// ---------- Détourage détaillé (Pro) ----------
+function setPro(p) { st.pro = p; $('#pm-locked').hidden = p; $('#pm-panel').hidden = !p; }
+getAccount().then((a) => setPro(!!a.pro)).catch(() => {});
+$('#pm-unlock').addEventListener('click', async () => { if (await requirePro('Le détourage détaillé (haute précision, réglage des cheveux et du contour, couleur de fond au choix) est réservé à l’abonnement Pro.')) setPro(true); });
+let pmTimer;
+function applyOpts(refit = true) {
+  clearTimeout(pmTimer);
+  pmTimer = setTimeout(() => {
+    if (!st.mask || !st.prior) return;
+    if (refit) { buildMask(); st.undo = []; $('#touch-undo').disabled = true; }
+    rebuildCut(refit); draw();
+  }, 120);
+}
+for (const [id, key, refit] of [['pm-detail', 'detail', true], ['pm-shift', 'shift', true], ['pm-soft', 'soft', true], ['pm-spill', 'spill', false]]) {
+  $(`#${id}`).addEventListener('input', (e) => { if (!st.pro) return; st.opts[key] = Number(e.target.value); applyOpts(refit); });
+}
+$('#pm-precise').addEventListener('change', (e) => {
+  if (!st.pro) return;
+  st.opts.precise = e.target.checked; st.mask = null; st.prior = null; st.cut = null; st.fg = null; st.undo = [];
+  ensureMask();
+});
+const PRESETS_MATTE = { net: { detail: 80, soft: 0, shift: 0, spill: 100 }, naturel: { detail: 50, soft: 0, shift: 0, spill: 100 }, doux: { detail: 35, soft: 2, shift: 0, spill: 100 } };
+$('#pm-presets').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !st.pro) return;
+  Object.assign(st.opts, PRESETS_MATTE[b.dataset.p]);
+  for (const [id, key] of [['pm-detail', 'detail'], ['pm-shift', 'shift'], ['pm-soft', 'soft'], ['pm-spill', 'spill']]) $(`#${id}`).value = st.opts[key];
+  document.querySelectorAll('#pm-presets button').forEach((x) => x.classList.toggle('active', x === b));
+  applyOpts(true);
+});
+$('#pm-color').addEventListener('input', (e) => { if (st.pro) setBg(e.target.value); });
 
 // ---------- Export ----------
 const toBlob = (c, q = 0.95) => new Promise((res) => c.toBlob(res, 'image/jpeg', q));

@@ -74,6 +74,20 @@
           </div>
           <p class="small muted" id="bg-status"></p>
           <div id="touch" hidden>
+            <div class="pro-box" id="pro-matte">
+              <div class="ctl-title">Détourage détaillé <span class="ka-chip go-pro">Pro</span></div>
+              <div id="pm-locked"><p class="small muted">Mode haute précision, réglage fin des cheveux et du contour, adoucissement, couleur de fond au choix.</p><button class="btn pro sm" id="pm-unlock" type="button">Débloquer avec Pro</button></div>
+              <div id="pm-panel" class="touch" hidden>
+                <label class="inline"><input type="checkbox" id="pm-precise"> Haute précision (plus lent, image plus fine, passe sur la tête)</label>
+                <div class="swatches" id="pm-presets"><button type="button" data-p="net">Contour net</button><button type="button" data-p="naturel" class="active">Naturel</button><button type="button" data-p="doux">Contour doux</button></div>
+                <label>Finesse des détails (cheveux) <input type="range" id="pm-detail" min="0" max="100" step="1" value="50"></label>
+                <label>Contour : réduire / élargir <input type="range" id="pm-shift" min="-10" max="10" step="1" value="0"></label>
+                <label>Adoucissement des bords <input type="range" id="pm-soft" min="0" max="6" step="1" value="0"></label>
+                <label>Retrait du liseré de l’ancien fond <input type="range" id="pm-spill" min="0" max="100" step="1" value="100"></label>
+                <label>Couleur de fond au choix <input type="color" id="pm-color" value="#ffffff"></label>
+                <p class="small muted">Réglez d’abord, retouchez au pinceau ensuite : un changement de réglage refait le masque.</p>
+              </div>
+            </div>
             <button class="btn sm" id="touch-btn" type="button"><span data-icon="brush"></span>Retoucher le contour</button>
             <div id="touch-panel" class="touch" hidden>
               <div class="swatches" id="touch-mode">

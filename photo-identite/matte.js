@@ -110,7 +110,7 @@ export function cleanup(alpha, w, h, { keep = 0.08, hole = 0.004 } = {}) {
  * prior : Float32Array de confiance 0..1 à la taille de sortie
  * Renvoie un Float32Array alpha 0..1 (taille de sortie).
  */
-export function refine(guide, prior, { low = 480, radius = 0.012, eps = 6e-4 } = {}) {
+export function refine(guide, prior, { low = 480, radius = 0.012, eps = 6e-4, lo = 0.22, hi = 0.72 } = {}) {
   const { width: W, height: H, data } = guide, N = W * H;
   const sc = Math.min(1, low / Math.max(W, H)), lw = Math.max(8, Math.round(W * sc)), lh = Math.max(8, Math.round(H * sc));
   const full = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
@@ -118,7 +118,7 @@ export function refine(guide, prior, { low = 480, radius = 0.012, eps = 6e-4 } =
   const lowI = full.map((c) => resizeBilinear(c, W, H, lw, lh)), lowP = resizeBilinear(prior, W, H, lw, lh);
   const { a, b } = guidedCoeffs(lowI, lowP, lw, lh, Math.max(2, Math.round(radius * Math.max(lw, lh))), eps);
   const aF = a.map((c) => resizeBilinear(c, lw, lh, W, H)), bF = resizeBilinear(b, lw, lh, W, H), out = new Float32Array(N);
-  for (let i = 0; i < N; i++) out[i] = smooth(aF[0][i] * full[0][i] + aF[1][i] * full[1][i] + aF[2][i] * full[2][i] + bF[i], 0.22, 0.72);
+  for (let i = 0; i < N; i++) out[i] = smooth(aF[0][i] * full[0][i] + aF[1][i] * full[1][i] + aF[2][i] * full[2][i] + bF[i], lo, hi);
   return cleanup(out, W, H);
 }
 
@@ -136,15 +136,36 @@ export function foregroundColors(guide, alpha, r = 5) {
 }
 
 /** Écrit dans dst (RGBA) l'image avec les couleurs de bord corrigées, alpha = masque. offset = luminosité ajoutée. */
-export function compose(guide, alpha, fg, dst, offset = 0) {
+export function compose(guide, alpha, fg, dst, offset = 0, spill = 1) {
   const { data } = guide, N = alpha.length;
   for (let i = 0; i < N; i++) {
     const a = alpha[i], edge = a < 0.985 ? (1 - a) * 0.85 + 0.15 : 0, k = edge * fg.wt[i];
     for (let c = 0; c < 3; c++) {
-      const v = data[i * 4 + c], f = fg.rgb[i * 3 + c], m = a < 0.985 && fg.wt[i] > 0 ? v + (f - v) * Math.min(1, k * 1.15) : v;
+      const v = data[i * 4 + c], f = fg.rgb[i * 3 + c], m = a < 0.985 && fg.wt[i] > 0 ? v + (f - v) * Math.min(1, k * 1.15 * spill) : v;
       dst[i * 4 + c] = Math.max(0, Math.min(255, m + offset));
     }
     dst[i * 4 + 3] = Math.round(a * 255);
   }
   return dst;
+}
+
+/** Érosion (n < 0) ou dilatation (n > 0) du masque, en pixels (carré séparable). */
+export function morph(alpha, w, h, n) {
+  const r = Math.abs(Math.round(n)); if (!r) return alpha;
+  const grow = n > 0, pick = grow ? Math.max : Math.min, tmp = new Float32Array(alpha.length), out = new Float32Array(alpha.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = alpha[y * w + x]; for (let d = -r; d <= r; d++) v = pick(v, alpha[y * w + Math.min(w - 1, Math.max(0, x + d))]); tmp[y * w + x] = v; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = tmp[y * w + x]; for (let d = -r; d <= r; d++) v = pick(v, tmp[Math.min(h - 1, Math.max(0, y + d)) * w + x]); out[y * w + x] = v; }
+  return out;
+}
+
+/** Adoucit les bords (flou léger du masque). */
+export function feather(alpha, w, h, r) {
+  if (r <= 0) return alpha;
+  return boxMean(boxMean(alpha, w, h, Math.max(1, Math.round(r))), w, h, Math.max(1, Math.round(r)));
+}
+
+/** Réglages Pro (0..100 pour detail et spill) → paramètres du filtre. */
+export function proParams({ detail = 50, shift = 0, soft = 0 } = {}) {
+  const d = Math.min(100, Math.max(0, detail)) / 100;
+  return { radius: 0.018 - 0.012 * d, eps: Math.max(1e-4, 1.2e-3 * (1 - d)), shift, soft };
 }

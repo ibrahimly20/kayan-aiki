@@ -15,3 +15,5 @@
 .touch { display: grid; gap: .6rem; margin-top: .7rem; padding: .8rem; border: 1px solid var(--rule); border-radius: 12px; background: #fbfcfa; }
 #touch-btn.active { background: var(--ink-soft); border-color: var(--ink); color: var(--ink); }
 #touch { margin-top: .6rem; }
+.pro-box { margin-bottom: .8rem; padding: .8rem; border: 1px dashed var(--pro); border-radius: 12px; background: #fffaf0; }
+.pro-box .ctl-title { display: flex; align-items: center; gap: .5rem; }

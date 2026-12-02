@@ -202,6 +202,7 @@ export async function proModal(reason = '') {
         <li>${icon('check')}<span>Tous les outils, sans limite quotidienne</span></li>
         <li>${icon('check')}<span>Gros fichiers, longues vidéos, PDF de plusieurs pages</span></li>
         <li>${icon('check')}<span>Devis et factures illimités dans Facturo</span></li>
+        <li>${icon('check')}<span>Détourage photo détaillé : haute précision et réglages fins</span></li>
       </ul>
       <p class="ka-price">${fmt(s.pro_monthly_price)} FCFA <span>par mois</span></p>
       <p class="ka-small">12 mois pour le prix de 10.</p>
