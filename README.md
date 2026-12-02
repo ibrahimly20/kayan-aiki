@@ -75,6 +75,12 @@ Puis, dans le tableau de bord iMoney → **Développeurs → Webhooks → Ajoute
 
 Le site sera en ligne sur `https://kayan-aiki.itnetwork-solutions.com/`.
 
+### Connexion avec Google et Apple (facultatif)
+1. **Google :** Google Cloud Console, créez des identifiants « ID client OAuth » (application Web). Ajoutez en URI de redirection l'adresse de rappel affichée dans Supabase (Authentication, Providers, Google), puis collez l'ID client et le secret dans Supabase et activez le fournisseur.
+2. **Apple (compte iCloud) :** exige un compte Apple Developer payant. Créez un identifiant « Services ID » et une clé « Sign in with Apple », puis renseignez-les dans Supabase (Authentication, Providers, Apple).
+3. Dans Supabase, Authentication, URL Configuration : ajoutez `https://kayan-aiki.itnetwork-solutions.com/compte/` aux « Redirect URLs ».
+4. Dans l'administration, Réglages : cochez « Afficher Continuer avec Google » ou « Apple ». Les boutons apparaissent alors sur les pages de connexion et d'inscription.
+
 ### 4. Devenir administrateur
 Créez votre compte depuis `compte/`, puis exécutez dans le SQL Editor :
 

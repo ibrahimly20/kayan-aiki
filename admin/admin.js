@@ -219,6 +219,13 @@ async function render() {
           <label class="span2">Instructions de paiement (affichées aux utilisateurs)<textarea name="payment_instructions" rows="3">${esc(settings.payment_instructions || '')}</textarea></label>
           <div class="row end span2"><button class="btn primary">Enregistrer les réglages</button></div>
         </form>
+        <h3 style="margin:1.4rem 0 .5rem">Connexion avec Google et Apple</h3>
+        <form id="sf" class="grid2">
+          <label class="inline"><input type="checkbox" name="auth_google" ${settings.auth_google ? 'checked' : ''}> Afficher « Continuer avec Google »</label>
+          <label class="inline"><input type="checkbox" name="auth_apple" ${settings.auth_apple ? 'checked' : ''}> Afficher « Continuer avec Apple »</label>
+          <p class="note span2" style="margin:0">À activer seulement après avoir configuré le fournisseur dans Supabase (Authentication, Providers). Sinon le bouton affichera une erreur aux utilisateurs.</p>
+          <div class="row end span2"><button class="btn primary">Enregistrer</button></div>
+        </form>
         <p class="note">Sans compte, chaque visiteur a ${ANON_DAILY_TRIALS} essai par outil et par jour (réglable dans <code>shared/config.js</code>).</p>
       </section>
     </div>
@@ -359,6 +366,13 @@ async function render() {
     must(await sb.from('app_settings').update(patch).eq('id', 1));
     await logEvent('maintenance/annonce', null, `maintenance=${patch.maintenance}; annonce=${patch.announcement || '-'}`);
     toast('Enregistré.'); await reload();
+  }));
+  $('#sf').addEventListener('submit', safe(async (e) => {
+    e.preventDefault();
+    const patch = { auth_google: e.target.auth_google.checked, auth_apple: e.target.auth_apple.checked };
+    must(await sb.from('app_settings').update(patch).eq('id', 1));
+    await logEvent('connexion sociale', null, `google=${patch.auth_google}; apple=${patch.auth_apple}`);
+    toast('Enregistré.');
   }));
   $('#af').addEventListener('submit', safe(async (e) => {
     e.preventDefault();

@@ -43,6 +43,13 @@
     .au .meter.s1 i:nth-child(-n+1) { background: #d64545; } .au .meter.s2 i:nth-child(-n+2) { background: #e0a030; }
     .au .meter.s3 i:nth-child(-n+3) { background: #5fae84; } .au .meter.s4 i { background: var(--ink); }
     .au .hint { font-size: .82rem; color: var(--muted); min-height: 1.1em; }
+    .au .socials { display: grid; gap: .6rem; }
+    .au .soc { display: flex; align-items: center; justify-content: center; gap: .7rem; font: inherit; font-weight: 700; padding: .72rem 1rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); background: var(--paper); color: var(--text); cursor: pointer; }
+    .au .soc:hover { background: var(--bg); border-color: var(--text); }
+    .au .soc[data-provider=apple] { background: #000; color: #fff; border-color: #000; }
+    .au .soc[data-provider=apple]:hover { background: #222; }
+    .au .or { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .85rem; margin: 1.1rem 0; }
+    .au .or::before, .au .or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
     .au .switch { margin-top: 1.4rem; text-align: center; color: var(--muted); }
     .au .switch a { font-weight: 700; color: var(--ink); }
     .au .terms { display: flex; gap: .6rem; align-items: flex-start; font-size: .88rem; color: var(--muted); font-weight: 400; flex-direction: row; }

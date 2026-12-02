@@ -71,6 +71,28 @@ function bindEye(root) {
     });
   });
 }
+const GOOGLE = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/></svg>';
+const APPLE = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.71-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.1 8.79.73 1.06 1.6 2.25 2.74 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.15.84-1.23 1.19-2.42 1.2-2.48-.03-.01-2.3-.88-2.28-3.54zM14.2 6.1c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.69-.92 2.69.97.08 1.96-.49 2.56-1.24z"/></svg>';
+
+/** Boutons Google et Apple, affichés seulement si l'administrateur les a activés. */
+async function socialBlock(mode) {
+  const s = await getSettings();
+  const btns = [];
+  if (s.auth_google) btns.push(`<button type="button" class="soc" data-provider="google">${GOOGLE}<span>Continuer avec Google</span></button>`);
+  if (s.auth_apple) btns.push(`<button type="button" class="soc" data-provider="apple">${APPLE}<span>Continuer avec Apple</span></button>`);
+  if (!btns.length) return '';
+  return `<div class="socials">${btns.join('')}${mode === 'signup' ? '<p class="small muted" style="margin:.2rem 0 0;text-align:center">En continuant, vous acceptez les conditions d’utilisation et la politique de confidentialité.</p>' : ''}</div><div class="or"><span>ou avec votre e-mail</span></div>`;
+}
+function bindSocial(root) {
+  root.querySelectorAll('[data-provider]').forEach((b) => b.addEventListener('click', async () => {
+    const code = root.querySelector('[name=code]')?.value.trim().toUpperCase();
+    try { if (code && /^[A-Z0-9]{4,16}$/.test(code)) localStorage.setItem('ka-parrain', code); sessionStorage.setItem('ka-oauth', '1'); } catch { /* ignoré */ }
+    b.disabled = true;
+    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: `${ROOT}compte/${location.search}` } });
+    if (error) { toast(friendly(error), true); b.disabled = false; }
+  }));
+}
+
 const busy = (form, on) => form.querySelectorAll('button').forEach((b) => (b.disabled = on));
 
 function strength(p) {
@@ -83,7 +105,8 @@ function strength(p) {
 }
 
 async function renderLogin() {
-  await authShell('Bon retour', 'Connectez-vous pour retrouver vos outils et vos données.', `
+  const soc = await socialBlock('login');
+  await authShell('Bon retour', 'Connectez-vous pour retrouver vos outils et vos données.', `${soc}
     <form id="login" novalidate>
       <label>E-mail<input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.com"></label>
       <label>Mot de passe<span class="pw"><input type="password" name="password" required autocomplete="current-password">${eyeBtn}</span></label>
@@ -91,7 +114,7 @@ async function renderLogin() {
       <button class="btn primary big">Se connecter</button>
     </form>
     <p class="switch">Pas encore de compte ? <a href="#/inscription">Créer un compte gratuit</a></p>`);
-  bindEye(view);
+  bindEye(view); bindSocial(view);
   const form = $('#login');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -109,7 +132,8 @@ async function renderLogin() {
 async function renderSignup() {
   let code = '';
   try { code = localStorage.getItem('ka-parrain') || ''; } catch { /* ignoré */ }
-  await authShell('Créer votre compte', 'C’est gratuit et ça prend une minute.', `
+  const soc = await socialBlock('signup');
+  await authShell('Créer votre compte', 'C’est gratuit et ça prend une minute.', `${soc}
     <form id="signup" novalidate>
       <label>Prénom et nom<input name="name" required autocomplete="name" placeholder="Ibrahim Ly"></label>
       <label>E-mail<input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.com"></label>
@@ -121,7 +145,7 @@ async function renderSignup() {
       <button class="btn primary big">Créer mon compte</button>
     </form>
     <p class="switch">Déjà inscrit ? <a href="#/connexion">Se connecter</a></p>`);
-  bindEye(view);
+  bindEye(view); bindSocial(view);
   const form = $('#signup'), meter = $('#meter'), hint = $('#pwhint');
   form.password.addEventListener('input', () => {
     const n = strength(form.password.value);
@@ -229,11 +253,12 @@ const QUOTA_LABELS = { scanner: 'Scanner', photo: 'Photo', pdf: 'Compression', v
 async function renderAccount() {
   const acc = await getAccount(true);
   if (!acc.user) return renderAuth();
+  try { if (sessionStorage.getItem('ka-oauth')) { sessionStorage.removeItem('ka-oauth'); const n = safeNext(); if (n) { location.href = n; return; } } } catch { /* ignoré */ }
   const [s, q] = await Promise.all([getSettings(), acc.pro ? null : getQuota(true)]);
   const { data: payments } = await sb.from('pro_payments').select('reference,months,amount,status,applied,created_at').order('created_at', { ascending: false }).limit(5);
   const md = acc.user.user_metadata || {};
   const email = acc.user.email || '';
-  const name = md.full_name || email.split('@')[0];
+  const name = md.full_name || md.name || email.split('@')[0];
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   const left = acc.pro && acc.plan_until ? daysUntil(acc.plan_until) : null;
   const soon = left !== null && left <= 7;
@@ -274,7 +299,7 @@ async function renderAccount() {
           <nav class="ac-tools">${TOOLS.map(([ic, l, href]) => `<a href="${ROOT}${href}"><span class="ic-wrap">${icon(ic)}</span>${l}</a>`).join('')}</nav></div>
         <div class="card ac-set"><div class="ac-card-h"><h2>Paramètres</h2></div>
           <details><summary>Modifier mon profil</summary>
-            <form id="prof"><label>Prénom et nom<input name="name" value="${esc(md.full_name || '')}" autocomplete="name"></label>
+            <form id="prof"><label>Prénom et nom<input name="name" value="${esc(md.full_name || md.name || '')}" autocomplete="name"></label>
             <label>Numéro WhatsApp<input name="phone" type="tel" value="${esc(md.phone || '')}" autocomplete="tel" inputmode="tel"></label>
             <button class="btn primary">Enregistrer</button></form></details>
           <details><summary>Changer le mot de passe</summary>

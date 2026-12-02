@@ -1067,3 +1067,10 @@ grant execute on function public.caisse_wipe() to authenticated;
 grant execute on function public.admin_caisse_overview() to authenticated;
 grant execute on function public.admin_caisse_purge(uuid) to authenticated;
 notify pgrst, 'reload schema';
+
+
+-- Connexion avec Google / Apple : les boutons n'apparaissent que si l'administrateur les active
+-- (après avoir configuré le fournisseur dans Supabase → Authentication → Providers).
+alter table public.app_settings add column if not exists auth_google boolean not null default false;
+alter table public.app_settings add column if not exists auth_apple boolean not null default false;
+notify pgrst, 'reload schema';
