@@ -179,23 +179,30 @@ $('#pages-go').addEventListener('click', async () => {
   go.disabled = false; updateCount();
 });
 
+/** Retourne { ranges } ou { error } avec un message qui désigne la plage fautive. */
 function parseRanges(text, max) {
   const out = [];
-  for (const part of text.split(/[;,]/).map((p) => p.trim()).filter(Boolean)) {
-    const m = part.match(/^(\d+)\s*(?:-\s*(\d+))?$/); if (!m) return null;
+  for (const part of text.split(/[;,\n]/).map((p) => p.trim()).filter(Boolean)) {
+    const clean = part.replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, '');
+    if (/^\d+-$/.test(clean)) return { error: `« ${part} » est incomplet : indiquez la page de fin (par exemple ${clean}${Math.min(max, Number(clean.slice(0, -1)) + 5)}).` };
+    if (/^-\d+$/.test(clean)) return { error: `« ${part} » est incomplet : indiquez la page de début.` };
+    const m = clean.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return { error: `« ${part} » n’est pas une plage valide. Écrivez par exemple 1-3, 4-6, 7.` };
     const a = Number(m[1]), b = Number(m[2] || m[1]);
-    if (a < 1 || b < a || b > max) return null;
+    if (a < 1) return { error: `« ${part} » : les pages commencent à 1.` };
+    if (b < a) return { error: `« ${part} » : la page de fin doit être supérieure à la page de début.` };
+    if (b > max) return { error: `« ${part} » : le PDF n’a que ${max} pages.` };
     out.push([a, b]);
   }
-  return out.length ? out : null;
+  return out.length ? { ranges: out } : { error: 'Saisissez au moins une plage, par exemple 1-3, 4-6, 7.' };
 }
 $('#pages-split').addEventListener('click', async () => {
   const btn = $('#pages-split'), txt = $('#ranges').value.trim();
   let groups;
   if (txt) {
-    const r = parseRanges(txt, doc.numPages);
-    if (!r) return toast(`Plages invalides. Exemple : 1-3, 4-6, 7 (le PDF a ${doc.numPages} pages).`, true);
-    groups = r.map(([a, b]) => ({ label: a === b ? `page-${a}` : `pages-${a}-${b}`, list: Array.from({ length: b - a + 1 }, (_, i) => ({ n: a + i, rot: (order.find((o) => o.n === a + i) || {}).rot || 0 })) }));
+    const parsed = parseRanges(txt, doc.numPages);
+    if (parsed.error) return toast(parsed.error, true);
+    groups = parsed.ranges.map(([a, b]) => ({ label: a === b ? `page-${a}` : `pages-${a}-${b}`, list: Array.from({ length: b - a + 1 }, (_, i) => ({ n: a + i, rot: (order.find((o) => o.n === a + i) || {}).rot || 0 })) }));
   } else groups = order.filter((o) => o.on).map((o) => ({ label: `page-${o.n}`, list: [o] }));
   if (!groups.length) return toast('Aucune page à séparer.', true);
   btn.disabled = true; $('#pages-status').textContent = 'Séparation en cours...';
